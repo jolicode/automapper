@@ -37,6 +37,8 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 service(AutoMapperInterface::class),
                 service('automapper.mapper_service_locator'),
+                // the metadata factory of symfony/object-mapper, which knows the targets declaring a #[Map(source: ...)] attribute
+                service('object_mapper.metadata_factory')->nullOnInvalid(),
             ])
 
         ->set(ObjectMapperInterface::class)

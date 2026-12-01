@@ -48,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Deprecated
 - Not setting the `unionTriesEachClass` configuration option (`union_tries_each_class` in the bundle) is deprecated, it will default to `true` in 11.0
+- Find the target of the object mapper from the `#[Map(source: ...)]` attribute of the target class
+  (Symfony 8.1 reverse class map) in the bundle
 
 ### Fixed
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias

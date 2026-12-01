@@ -12,3 +12,26 @@ implementation of the `Symfony\Component\ObjectMapper\ObjectMapperInterface` int
 AutoMapper library.
 
 You have to enable the `object_mapper` option in the configuration to use this feature.
+
+## Reverse mapping
+
+Like the Symfony Object Mapper, a target class can declare the class it is mapped from with
+`#[Map(source: Source::class)]`, so `$objectMapper->map($source)` finds the target without having to
+give it. The bundle uses the metadata factory of the Symfony Object Mapper, which knows those classes
+when they are discovered as services.
+
+Without the bundle, pass the `ReverseClassObjectMapperMetadataFactory` of `symfony/object-mapper` (8.1 or
+higher) with the list of the sources and their targets:
+
+```php
+use AutoMapper\ObjectMapper\ObjectMapper;
+use Symfony\Component\ObjectMapper\Metadata\ReflectionObjectMapperMetadataFactory;
+use Symfony\Component\ObjectMapper\Metadata\ReverseClassObjectMapperMetadataFactory;
+
+$objectMapper = new ObjectMapper(
+    autoMapper: $autoMapper,
+    metadataFactory: new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [
+        Source::class => Target::class,
+    ]),
+);
+```

@@ -18,13 +18,21 @@ use Symfony\Component\ObjectMapper\ObjectMapperInterface;
 final readonly class ObjectMapper implements ObjectMapperInterface
 {
     private AutoMapperInterface $autoMapper;
+    private ObjectMapperMetadataFactoryInterface $metadataFactory;
 
+    /**
+     * @param ObjectMapperMetadataFactoryInterface|null $metadataFactory Resolves the target when none is given to map(),
+     *                                                                   use the ReverseClassObjectMapperMetadataFactory of
+     *                                                                   symfony/object-mapper to find the targets declaring
+     *                                                                   a #[Map(source: ...)] attribute
+     */
     public function __construct(
         ?AutoMapperInterface $autoMapper = null,
         private ?ContainerInterface $serviceLocator = null,
-        private ObjectMapperMetadataFactoryInterface $metadataFactory = new ReflectionObjectMapperMetadataFactory(),
+        ?ObjectMapperMetadataFactoryInterface $metadataFactory = null,
     ) {
         $this->autoMapper = $autoMapper ?? AutoMapper::create();
+        $this->metadataFactory = $metadataFactory ?? new ReflectionObjectMapperMetadataFactory();
     }
 
     public function map(object $source, object|string|null $target = null): object
