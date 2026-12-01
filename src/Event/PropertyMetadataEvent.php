@@ -32,6 +32,11 @@ final class PropertyMetadataEvent
         public readonly bool $isFromDefaultExtractor = false,
         public ?bool $extractTypesFromGetter = null,
         public ?bool $identifier = null,
+        /**
+         * Whether the property comes from a #[Map] attribute of the Symfony ObjectMapper: several of these properties can
+         * write the same target property, they are then all mapped in their order instead of the last one replacing the others.
+         */
+        public readonly bool $isFromObjectMapper = false,
     ) {
     }
 }

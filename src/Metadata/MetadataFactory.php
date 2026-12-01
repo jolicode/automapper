@@ -39,6 +39,7 @@ use AutoMapper\Transformer\DateTimeTransformerFactory;
 use AutoMapper\Transformer\DependentTransformerInterface;
 use AutoMapper\Transformer\DoctrineCollectionTransformerFactory;
 use AutoMapper\Transformer\EnumTransformerFactory;
+use AutoMapper\Transformer\MergeIntoTargetTransformer;
 use AutoMapper\Transformer\MixedTransformerFactory;
 use AutoMapper\Transformer\MultipleTransformerFactory;
 use AutoMapper\Transformer\NullableTargetTransformerFactory;
@@ -223,11 +224,26 @@ final class MetadataFactory
                 }
             }
 
-            $propertyEvents[$propertyEvent->target->property] = $propertyEvent;
+            $key = $propertyEvent->target->property;
+
+            // several ObjectMapper properties can write the same target property, they are all mapped in their order
+            if ($propertyEvent->isFromObjectMapper) {
+                for ($index = 1; isset($propertyEvents[$key]) && $propertyEvents[$key]->isFromObjectMapper; ++$index) {
+                    $key = $propertyEvent->target->property . '#' . $index;
+                }
+            }
+
+            $propertyEvents[$key] = $propertyEvent;
         }
 
         // Sort transformations by property name, to ensure consistent order, and easier debugging
         ksort($propertyEvents, SORT_NATURAL);
+
+        // nested objects merged into the target are mapped first, so the values of the source itself win over them
+        $propertyEvents = [
+            ...array_filter($propertyEvents, static fn (PropertyMetadataEvent $event): bool => $event->transformer instanceof MergeIntoTargetTransformer),
+            ...array_filter($propertyEvents, static fn (PropertyMetadataEvent $event): bool => !$event->transformer instanceof MergeIntoTargetTransformer),
+        ];
 
         $propertiesMapping = [];
         $mapperCheckGroups = $mapperEvent->checkGroups ?? $this->configuration->groupChecking;
