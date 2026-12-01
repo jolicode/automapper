@@ -11,7 +11,6 @@ use AutoMapper\Extractor\SourceTargetMappingExtractor;
 use AutoMapper\Generator\Shared\ClassDiscriminatorResolver;
 use AutoMapper\Metadata\MetadataFactory;
 use AutoMapper\Transformer\TransformerFactoryInterface;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 return static function (ContainerConfigurator $container) {
     $container->services()
@@ -52,7 +51,7 @@ return static function (ContainerConfigurator $container) {
                 service(FromSourceMappingExtractor::class),
                 service(FromTargetMappingExtractor::class),
                 service(TransformerFactoryInterface::class),
-                service(EventDispatcherInterface::class),
+                service('event_dispatcher'),
                 service('automapper.config_mapping_registry'),
                 service(ClassDiscriminatorResolver::class),
             ])

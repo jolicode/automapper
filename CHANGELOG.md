@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Support API Platform 5 alongside API Platform 4
 
+### Fixed
+- Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias
+
 ## [10.3.0] - 2026-09-16
 
 ### Added
