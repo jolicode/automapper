@@ -25,6 +25,7 @@ use AutoMapper\Tests\Bundle\Resources\App\Entity\User;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\UserDTO;
 use AutoMapper\Tests\Fixtures\JsonStreamer\Invoice;
 use AutoMapper\Tests\Fixtures\JsonStreamer\Money;
+use AutoMapper\Tests\Fixtures\HasDateTimeImmutable;
 use AutoMapper\Tests\ObjectMapper\Fixtures\A;
 use AutoMapper\Tests\ObjectMapper\Fixtures\B;
 use AutoMapper\Tests\ObjectMapper\Fixtures\C;
@@ -35,6 +36,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\KernelInterface;
+use Symfony\Component\JsonStreamer\JsonStreamWriter as SymfonyJsonStreamWriter;
 use Symfony\Component\JsonStreamer\StreamReaderInterface;
 use Symfony\Component\JsonStreamer\StreamWriterInterface;
 use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
@@ -393,6 +395,27 @@ class ServiceInstantiationTest extends WebTestCase
 
         self::assertJsonStringEqualsJsonString('{"reference":"F-1","total":"10 EUR"}', $json);
         self::assertEquals($invoice, $reader->read($json, Type::object(Invoice::class)));
+    }
+
+    public function testJsonStreamerAppliesTheDefaultOptions(): void
+    {
+        $symfonyWriterParameters = array_map(
+            static fn (\ReflectionParameter $parameter): string => $parameter->getName(),
+            (new \ReflectionMethod(SymfonyJsonStreamWriter::class, '__construct'))->getParameters(),
+        );
+
+        if (!\in_array('defaultOptions', $symfonyWriterParameters, true)) {
+            self::markTestSkipped('The JsonStreamer default options are supported since Symfony 8.1.');
+        }
+
+        static::bootKernel([
+            'additionalConfigFile' => __DIR__ . '/Resources/config/with-json-streamer-default-options.yml',
+        ]);
+        $writer = self::getContainer()->get(StreamWriterInterface::class);
+
+        $json = (string) $writer->write(HasDateTimeImmutable::create(), Type::object(HasDateTimeImmutable::class));
+
+        self::assertSame('2024-01-01', json_decode($json, true)['dateTime']);
     }
 
     public function testMapFromClassWithPrivatePropertyPhpstan(): void

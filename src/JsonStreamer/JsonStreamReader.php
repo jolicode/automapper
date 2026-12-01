@@ -52,11 +52,19 @@ final class JsonStreamReader implements StreamReaderInterface
          * @var list<class-string>
          */
         private readonly array $valueObjectClasses = [],
+        /**
+         * Options applied to every call, unless overridden by the given options, like the
+         * `$defaultOptions` of the Symfony implementation.
+         *
+         * @var MapperContextArray
+         */
+        private readonly array $defaultOptions = [],
     ) {
     }
 
     public function read($input, Type $type, array $options = []): mixed
     {
+        $options += $this->defaultOptions;
         $unwrapped = $this->unwrap($type);
 
         if ($unwrapped instanceof CollectionType) {

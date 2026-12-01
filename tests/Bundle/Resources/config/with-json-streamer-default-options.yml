@@ -1,0 +1,7 @@
+automapper:
+    class_prefix: "Symfony_Mapper_With_Json_Streamer_Default_Options"
+
+framework:
+    json_streamer:
+        default_options:
+            datetime_format: 'Y-m-d'
