@@ -1,0 +1,16 @@
+[
+  "pets" => [
+    [
+      "name" => "Tom"
+      "type" => "kitten"
+    ]
+    [
+      "name" => "Tom"
+      "type" => "cat"
+    ]
+    [
+      "name" => "Tom"
+      "type" => "dog"
+    ]
+  ]
+]

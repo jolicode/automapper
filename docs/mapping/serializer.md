@@ -114,3 +114,27 @@ abstract class Pet
     public $name;
 }
 ```
+
+When several types map to the same class, the type is read from the discriminator property of the object when it
+is one of these types, otherwise the first one is used.
+
+```php
+#[DiscriminatorMap(typeProperty: 'type', mapping: [
+    'cat' => Cat::class,
+    'kitten' => Cat::class,
+    'dog' => Dog::class,
+])]
+abstract class Pet
+{
+}
+
+class Cat extends Pet
+{
+    public function __construct(
+        public string $type = 'cat',
+    ) {
+    }
+}
+
+$autoMapper->map(new Cat(type: 'kitten'), 'array'); // ['type' => 'kitten']
+```
