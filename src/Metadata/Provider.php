@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AutoMapper\Metadata;
 
+use AutoMapper\AttributeReference\Reference;
+
 class Provider
 {
     public const string TYPE_CALLABLE = 'callable';
@@ -15,6 +17,8 @@ class Provider
         public readonly string $type,
         public readonly string $value,
         public readonly bool $isFromObjectMapper = false,
+        /** the #[Map] attribute declaring the transform, when the provider is from the ObjectMapper */
+        public readonly ?Reference $reference = null,
     ) {
     }
 }

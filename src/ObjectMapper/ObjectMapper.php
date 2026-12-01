@@ -79,7 +79,7 @@ final class ObjectMapper implements ObjectMapperInterface
             if ($fn = $this->getCallable($transform)) {
                 $targetRefl = new \ReflectionClass($target);
 
-                $mappedTarget = $this->call($fn, $targetRefl->newInstanceWithoutConstructor(), $source);
+                $mappedTarget = $this->call($fn, $targetRefl->newInstanceWithoutConstructor(), $source, null, $map);
 
                 if (!\is_object($mappedTarget)) {
                     throw new MappingTransformException(\sprintf('Cannot map "%s" to a non-object target of type "%s".', get_debug_type($source), get_debug_type($mappedTarget)));
@@ -120,13 +120,13 @@ final class ObjectMapper implements ObjectMapperInterface
     /**
      * @param (callable(mixed $value, object $source, ?object $target): mixed)|callable-string $fn
      */
-    private function call(callable $fn, mixed $value, object $source, ?object $target = null): mixed
+    private function call(callable $fn, mixed $value, object $source, ?object $target = null, ?Mapping $mapping = null): mixed
     {
         if (\is_string($fn)) {
             return \call_user_func($fn, $value);
         }
 
-        return TransformCaller::call($fn, $value, $source, $target, [MapperContext::OBJECT_MAPPER => $this]);
+        return TransformCaller::call($fn, $mapping, $value, $source, $target, [MapperContext::OBJECT_MAPPER => $this]);
     }
 
     /**

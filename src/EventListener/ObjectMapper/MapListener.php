@@ -48,7 +48,7 @@ abstract readonly class MapListener
                     $transformer = new CallableTransformer($transformerCallable, $fromSource, !$fromSource);
                 }
             } elseif (\is_string($transformerCallable) && class_exists($transformerCallable) && is_subclass_of($transformerCallable, TransformCallableInterface::class)) {
-                $transformer = new ServiceLocatorTransformer($transformerCallable);
+                $transformer = new ServiceLocatorTransformer($transformerCallable, $reference);
             } elseif (\is_string($transformerCallable)) {
                 try {
                     $expression = $this->expressionLanguage->compile($transformerCallable, ['value' => 'source', 'context']);

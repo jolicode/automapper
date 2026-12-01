@@ -22,15 +22,17 @@ final readonly class MapTargetListener extends MapListener
         }
 
         $mapAttribute = null;
+        $mapAttributeReference = null;
         $hasAnyMapAttribute = false;
 
-        foreach ($event->mapperMetadata->targetReflectionClass->getAttributes(Map::class) as $targetAttribute) {
+        foreach ($event->mapperMetadata->targetReflectionClass->getAttributes(Map::class) as $mapAttributeIndex => $targetAttribute) {
             /** @var Map $attribute */
             $attribute = $targetAttribute->newInstance();
             $hasAnyMapAttribute = true;
 
             if (!$attribute->source || $attribute->source === $event->mapperMetadata->source || is_subclass_of($event->mapperMetadata->source, $attribute->source)) {
                 $mapAttribute = $attribute;
+                $mapAttributeReference = new Reference(Map::class, $mapAttributeIndex, $event->mapperMetadata->targetReflectionClass->getName());
             }
         }
 
@@ -79,11 +81,11 @@ final readonly class MapTargetListener extends MapListener
             $callableName = null;
 
             if (\is_callable($mapAttribute->transform, false, $callableName)) {
-                $event->provider = new Provider(Provider::TYPE_CALLABLE, $callableName, true);
+                $event->provider = new Provider(Provider::TYPE_CALLABLE, $callableName, true, $mapAttributeReference);
             }
 
             if (\is_string($mapAttribute->transform) && $this->serviceLocator->has($mapAttribute->transform)) {
-                $event->provider = new Provider(Provider::TYPE_SERVICE_CALLABLE, $mapAttribute->transform, true);
+                $event->provider = new Provider(Provider::TYPE_SERVICE_CALLABLE, $mapAttribute->transform, true, $mapAttributeReference);
             }
         }
     }

@@ -471,9 +471,10 @@ final readonly class MapMethodStatementsGenerator
             ]);
 
             if ($metadata->provider->isFromObjectMapper) {
-                // TransformCaller::call($this->serviceLocator->get($metadata->provider), ..., $context);
+                // TransformCaller::call($this->serviceLocator->get($metadata->provider), AttributeInstance::get(...), ..., $context);
                 $providerExpression = new Expr\StaticCall(new Name\FullyQualified(TransformCaller::class), 'call', [
                     new Arg($serviceExpression),
+                    new Arg($metadata->provider->reference?->getAttributeExpression() ?? new Expr\ConstFetch(new Name('null'))),
                     ...$args,
                     new Arg($variableRegistry->getContext()),
                 ]);

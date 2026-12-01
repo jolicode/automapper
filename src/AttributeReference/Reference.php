@@ -20,6 +20,22 @@ class Reference
     ) {
     }
 
+    /**
+     * AttributeInstance::get($attributeClassName, $reference, $index).
+     */
+    public function getAttributeExpression(): Expr
+    {
+        return new Expr\StaticCall(
+            new Name\FullyQualified(AttributeInstance::class),
+            'get',
+            [
+                new Arg(new Scalar\String_($this->attributeClassName)),
+                new Arg($this->getReferenceExpression()),
+                new Arg(new Scalar\Int_($this->attributeIndex)),
+            ]
+        );
+    }
+
     public function getReferenceExpression(): Expr
     {
         if ($this->methodName) {
