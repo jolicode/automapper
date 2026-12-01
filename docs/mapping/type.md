@@ -79,3 +79,35 @@ $user = $autoMapper->map(['profile' => ['name' => 'Jane', 'age' => '30', 'addres
 
 Optional keys are only mapped when they exist in the source. When reading from an object, only its public and initialized
 properties are read.
+
+## Union of classes
+
+When an array is mapped into a property typed with a union of classes, like `Foo|Bar` or `array<Foo|Bar>`, the class
+cannot be guessed from the value. Each class of the union is tried in order, and the next one is used when the value
+lacks the constructor arguments of the previous one.
+
+```php
+class Foo
+{
+    public function __construct(public bool $foo) {}
+}
+
+class Bar
+{
+    public function __construct(public bool $bar) {}
+}
+
+class Container
+{
+    /** @param array<Foo|Bar> $items */
+    public function __construct(public array $items) {}
+}
+
+$container = $autoMapper->map(['items' => [['foo' => true], ['bar' => true]]], Container::class);
+// $container->items is [Foo, Bar]
+```
+
+> [!NOTE]
+> Classes without required constructor arguments always match, so the order of the union matters: like the Symfony
+> Serializer, the classes are tried in the alphabetical order of their full name. Use a discriminator map when the
+> type is carried by the value.

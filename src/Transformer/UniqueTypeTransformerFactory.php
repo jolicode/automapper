@@ -8,6 +8,7 @@ use AutoMapper\Metadata\MapperMetadata;
 use AutoMapper\Metadata\SourcePropertyMetadata;
 use AutoMapper\Metadata\TargetPropertyMetadata;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * Reduce array of type to only one type on source and target.
@@ -30,6 +31,10 @@ final class UniqueTypeTransformerFactory implements TransformerFactoryInterface,
             return null;
         }
 
+        if ($transformer = $this->getUnionTargetTransformer($source, $target, $mapperMetadata)) {
+            return $transformer;
+        }
+
         foreach ($target->type->getTypes() as $targetType) {
             $newTarget = $target->withType($targetType);
             $transformer = $this->chainTransformerFactory->getTransformer($source, $newTarget, $mapperMetadata);
@@ -40,6 +45,43 @@ final class UniqueTypeTransformerFactory implements TransformerFactoryInterface,
         }
 
         return null;
+    }
+
+    /**
+     * When a value that is not an object is mapped into a union of classes, the class cannot be guessed from the value
+     * type: each class is tried in order until one of them can be created from the value.
+     */
+    private function getUnionTargetTransformer(SourcePropertyMetadata $source, TargetPropertyMetadata $target, MapperMetadata $mapperMetadata): ?TransformerInterface
+    {
+        if (null === $source->type || !$target->type instanceof Type\UnionType || $source->type->isIdentifiedBy(TypeIdentifier::OBJECT)) {
+            return null;
+        }
+
+        $transformers = [];
+
+        foreach ($target->type->getTypes() as $targetType) {
+            if ($targetType->isIdentifiedBy(TypeIdentifier::NULL)) {
+                continue;
+            }
+
+            if (!$targetType instanceof Type\ObjectType) {
+                return null;
+            }
+
+            $transformer = $this->chainTransformerFactory->getTransformer($source, $target->withType($targetType), $mapperMetadata);
+
+            if (!$transformer instanceof ObjectTransformer) {
+                return null;
+            }
+
+            $transformers[] = $transformer;
+        }
+
+        if (\count($transformers) < 2) {
+            return null;
+        }
+
+        return new UnionTargetTransformer($transformers);
     }
 
     public function getPriority(): int

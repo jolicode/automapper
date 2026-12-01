@@ -1,0 +1,5 @@
+AutoMapper\Tests\AutoMapperTest\ArrayOfUnionDenormalization\UnionContainer {
+  +fooOrBar: AutoMapper\Tests\AutoMapperTest\ArrayOfUnionDenormalization\Foo {
+    +foo: true
+  }
+}

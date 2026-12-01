@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Not setting the `discriminatorTypeFromObject` configuration option (`discriminator_type_from_object` in the bundle) is deprecated, it will default to `true` in 11.0
 - Allow to pass the serializer class metadata factory to `AutoMapper::create()`, e.g. to support
   discriminator maps extended with `#[DiscriminatorMapType]` without the bundle
+- Map arrays into properties typed with a union of classes, e.g. `Foo|Bar` or `array<Foo|Bar>`, by picking the first class whose constructor arguments are present
 
 ### Fixed
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias
