@@ -31,6 +31,8 @@ use AutoMapper\Exception\InvalidArgumentException;
  *   "allow_readonly_target_to_populate"?: bool,
  *   "datetime_format"?: string,
  *   "datetime_force_timezone"?: string,
+ *   "dateinterval_format"?: string,
+ *   "uid_format"?: string,
  *   "map_to_accessor_parameter"?: array<string, string>,
  *   "normalizer_format"?: string,
  *   "initialize_lazy_object"?: bool,
@@ -56,6 +58,12 @@ class MapperContext
     public const string ALLOW_READONLY_TARGET_TO_POPULATE = 'allow_readonly_target_to_populate';
     public const string DATETIME_FORMAT = 'datetime_format';
     public const string DATETIME_FORCE_TIMEZONE = 'datetime_force_timezone';
+    public const string DATEINTERVAL_FORMAT = 'dateinterval_format';
+
+    /**
+     * The representation of the written Symfony Uids: "canonical" (default), "rfc4122", "base32" or "base58".
+     */
+    public const string UID_FORMAT = 'uid_format';
     public const string MAP_TO_ACCESSOR_PARAMETER = 'map_to_accessor_parameter';
     public const string NORMALIZER_FORMAT = 'normalizer_format';
     public const string INITIALIZE_LAZY_OBJECT = 'initialize_lazy_object';
@@ -352,6 +360,22 @@ class MapperContext
         } catch (\Exception $e) {
             throw new InvalidArgumentException("Invalid timezone \"$timezone\" passed to automapper context.", previous: $e);
         }
+    }
+
+    /**
+     * Convert the date time to the forced timezone, if any, without modifying the given instance.
+     *
+     * @param MapperContextArray $context
+     */
+    public static function withForcedTimezone(\DateTimeInterface $dateTime, array $context): \DateTimeInterface
+    {
+        $timezone = self::getForcedTimezone($context);
+
+        if (null === $timezone) {
+            return $dateTime;
+        }
+
+        return \DateTimeImmutable::createFromInterface($dateTime)->setTimezone($timezone);
     }
 
     /**

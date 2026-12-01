@@ -21,6 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not a numeric string or an integer now throws an `InvalidArgumentException`. A top-level
   `BcMath\Number` or `GMP` is delegated to the Symfony implementation, which supports it since
   Symfony 8.2
+- Honor the Symfony JsonStreamer `date_time_format`, `date_time_timezone`, `date_interval_format` and
+  `uid_format` options when streaming JSON
+- Map a `\DateInterval` from and to its ISO 8601 duration string, with its format configurable through
+  `MapperContext::DATEINTERVAL_FORMAT`
+- Add `MapperContext::UID_FORMAT` to write Symfony Uids as `rfc4122`, `base32` or `base58`, and read
+  Symfony Uids in any of these formats
+
+### Fixed
+- Convert written dates to the timezone given by `MapperContext::DATETIME_FORCE_TIMEZONE`, which was only
+  applied when reading
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias
 
 ## [10.3.0] - 2026-09-16

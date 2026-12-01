@@ -22,6 +22,16 @@ $source = new Source();
 $target = $autoMapper->map($source, 'array', [MapperContext::DATETIME_FORMAT => \DateTimeInterface::ATOM]);
 ```
 
+To convert the dates to a given timezone, use `MapperContext::DATETIME_FORCE_TIMEZONE`: written dates are converted
+to this timezone before being formatted, and read dates without timezone information are created in it.
+
+```php
+$target = $autoMapper->map($source, 'array', [MapperContext::DATETIME_FORCE_TIMEZONE => 'Europe/Paris']);
+```
+
+A `\DateInterval` is mapped from and to its ISO 8601 duration (`P1Y2M3DT4H5M6S`), the written format can be changed
+with `MapperContext::DATEINTERVAL_FORMAT` (see [`DateInterval::format()`](https://www.php.net/manual/dateinterval.format.php)).
+
 > [!NOTE]
 > Be aware that by using AutoMapper context, any `#[MapTo]`, `#[MapFrom]`, `#[Mapper]` attribute or bundle configuration 
 > will be ignored.

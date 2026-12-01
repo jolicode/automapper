@@ -132,6 +132,24 @@ The `json` side names the JSON document itself, symmetrically in both directions
 
 Registering the mapping with `reverse: true`, as above, therefore enables both directions.
 
+## Options
+
+The options of the Symfony JsonStreamer keep applying to the types streamed by the AutoMapper:
+
+* `date_time_format` and `date_time_timezone`, translated to `MapperContext::DATETIME_FORMAT` and
+  `MapperContext::DATETIME_FORCE_TIMEZONE`;
+* `date_interval_format`, translated to `MapperContext::DATEINTERVAL_FORMAT`;
+* `uid_format` (`canonical`, `rfc4122`, `base32` or `base58`), the same as `MapperContext::UID_FORMAT`.
+
+```php
+$json = $streamWriter->write($user, Type::object(User::class), [
+    'date_time_format' => 'Y-m-d H:i:s',
+    'uid_format' => 'base58',
+]);
+```
+
+The AutoMapper context keys can be used as well, and take precedence when both are given.
+
 ## Streaming a collection
 
 Reading a JSON array of objects returns a lazy collection: elements are decoded and mapped one at a

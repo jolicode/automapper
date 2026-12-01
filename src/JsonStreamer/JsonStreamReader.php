@@ -67,11 +67,12 @@ final class JsonStreamReader implements StreamReaderInterface
                 $decoded = json_stream_decode($input, $buffered ? 0 : JSON_STREAM_TRANSIENT);
 
                 $mapper = $this->jsonMapper($className);
+                $context = JsonStreamerOptions::toMapperContext($options);
 
                 return new LazyCollection(
                     // a decoded container is always a document object, anything else is a scalar
                     static fn (mixed $rawItem): mixed => \is_object($rawItem)
-                        ? $mapper->map($rawItem, $options)
+                        ? $mapper->map($rawItem, $context)
                         : $rawItem,
                     $decoded,
                     $buffered,
@@ -85,7 +86,7 @@ final class JsonStreamReader implements StreamReaderInterface
             $buffered = !($options[MapperContext::STREAM] ?? false);
             $decoded = json_stream_decode($input, $buffered ? 0 : JSON_STREAM_TRANSIENT);
 
-            return $this->jsonMapper($className)->map($decoded, $options);
+            return $this->jsonMapper($className)->map($decoded, JsonStreamerOptions::toMapperContext($options));
         }
 
         return $this->fallbackStreamReader->read($input, $type, $options);

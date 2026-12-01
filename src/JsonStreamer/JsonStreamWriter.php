@@ -60,7 +60,7 @@ final class JsonStreamWriter implements StreamWriterInterface
                 /** @var iterable<mixed> $data */
                 $isList = $unwrapped->isList();
 
-                return $this->wrap(fn (): \Generator => $this->collectionChunks($data, $className, $options, $isList));
+                return $this->wrap(fn (): \Generator => $this->collectionChunks($data, $className, JsonStreamerOptions::toMapperContext($options), $isList));
             }
         }
 
@@ -69,7 +69,9 @@ final class JsonStreamWriter implements StreamWriterInterface
             && $this->ownedClassName($unwrapped) === $data::class
             && ($mapper = $this->jsonMapper($data::class)) !== null
         ) {
-            return $this->wrap(static fn (): iterable => $mapper->map($data, $options) ?? []);
+            $context = JsonStreamerOptions::toMapperContext($options);
+
+            return $this->wrap(static fn (): iterable => $mapper->map($data, $context) ?? []);
         }
 
         return $this->fallbackStreamWriter->write($data, $type, $options);
