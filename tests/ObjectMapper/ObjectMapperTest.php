@@ -21,6 +21,10 @@ use AutoMapper\Tests\AutoMapperTestCase;
 use AutoMapper\Tests\ObjectMapper\Fixtures\A;
 use AutoMapper\Tests\ObjectMapper\Fixtures\B;
 use AutoMapper\Tests\ObjectMapper\Fixtures\C;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ChildSource as ClassTransformValueChildSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ParentSource as ClassTransformValueParentSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ParentTarget as ClassTransformValueParentTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ValueTypeTransform;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ClassWithoutTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\D;
 use AutoMapper\Tests\ObjectMapper\Fixtures\DeeperRecursion\Recursive;
@@ -771,6 +775,18 @@ final class ObjectMapperTest extends AutoMapperTestCase
         $this->assertSame('test', $result->relation->name);
     }
 
+    public function testNestedClassTransformReceivesTheNestedSource(): void
+    {
+        $mapper = $this->createObjectMapper();
+        $source = new ClassTransformValueParentSource();
+        $source->child = new ClassTransformValueChildSource();
+
+        $target = $mapper->map($source);
+
+        $this->assertInstanceOf(ClassTransformValueParentTarget::class, $target);
+        $this->assertSame(ClassTransformValueChildSource::class, $target->child->valueType);
+    }
+
     public function testMapEmbeddedProperties(): void
     {
         $dto = new UserDto(
@@ -818,6 +834,7 @@ final class ObjectMapperTest extends AutoMapperTestCase
             new ServiceLoadedValueTransformer($this->service, $metadataFactory),
             new AwareTransform(),
             new AwareClassTransform(),
+            new ValueTypeTransform(),
         ]));
     }
 }

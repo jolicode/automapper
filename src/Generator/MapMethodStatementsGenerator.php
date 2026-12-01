@@ -424,12 +424,18 @@ final readonly class MapMethodStatementsGenerator
         $variableRegistry = $metadata->variableRegistry;
 
         if ($metadata->provider->isFromObjectMapper) {
-            // When the provider is from the ObjectMapper, we call it with 3 arguments
             /*
-             * $result ?? (new ReflectionClass($metadata->mapperMetadata->target))->newInstanceWithoutConstructor();
+             * Replicate the symfony/object-mapper calling convention with 3 arguments: the value is the target object
+             * for a transform declared on the target class.
+             *
+             * For a transform declared on the source class, the provider only runs when the mapper creates the target:
+             * the ObjectMapper applies the transform of the root object itself, so this is a nested object, and like
+             * the symfony/object-mapper, the value is the nested object (the parent source and target are not known here).
+             *
+             * transform($value, $value, null) or transform($result ?? (new \ReflectionClass($target))->newInstanceWithoutConstructor(), $value, null)
              */
             $args = [
-                new Arg(new Expr\BinaryOp\Coalesce($variableRegistry->getResult(), new Expr\MethodCall(
+                new Arg($metadata->provider->isFromObjectMapperSource ? $variableRegistry->getSourceInput() : new Expr\BinaryOp\Coalesce($variableRegistry->getResult(), new Expr\MethodCall(
                     new Expr\New_(new Name\FullyQualified(\ReflectionClass::class), [
                         new Arg(new Scalar\String_($metadata->mapperMetadata->target)),
                     ]),
