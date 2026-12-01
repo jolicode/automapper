@@ -16,6 +16,7 @@ use AutoMapper\Transformer\MixedTransformerFactory;
 use AutoMapper\Transformer\MultipleTransformerFactory;
 use AutoMapper\Transformer\NullableTargetTransformerFactory;
 use AutoMapper\Transformer\NullableTransformerFactory;
+use AutoMapper\Transformer\NumberTransformerFactory;
 use AutoMapper\Transformer\ObjectTransformerFactory;
 use AutoMapper\Transformer\SymfonyUidTransformerFactory;
 use AutoMapper\Transformer\TransformerFactoryInterface;
@@ -42,6 +43,9 @@ return static function (ContainerConfigurator $container) {
             ->tag('automapper.transformer_factory', ['priority' => 1000])
 
         ->set(DateTimeTransformerFactory::class)
+            ->tag('automapper.transformer_factory', ['priority' => -1000])
+
+        ->set(NumberTransformerFactory::class)
             ->tag('automapper.transformer_factory', ['priority' => -1000])
 
         ->set(DoctrineCollectionTransformerFactory::class)

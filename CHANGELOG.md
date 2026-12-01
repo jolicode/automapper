@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support API Platform 5 alongside API Platform 4
 
 ### Fixed
+- Stream `BcMath\Number` and `GMP` values as numeric strings with the JSON streamer, and map them
+  from and to strings when mapping to or from an array
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias
 
 ## [10.3.0] - 2026-09-16

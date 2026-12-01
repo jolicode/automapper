@@ -42,6 +42,7 @@ use AutoMapper\Transformer\MixedTransformerFactory;
 use AutoMapper\Transformer\MultipleTransformerFactory;
 use AutoMapper\Transformer\NullableTargetTransformerFactory;
 use AutoMapper\Transformer\NullableTransformerFactory;
+use AutoMapper\Transformer\NumberTransformerFactory;
 use AutoMapper\Transformer\ObjectTransformerFactory;
 use AutoMapper\Transformer\PropertyTransformer\PropertyTransformerFactory;
 use AutoMapper\Transformer\PropertyTransformer\PropertyTransformerSupportInterface;
@@ -412,6 +413,7 @@ final class MetadataFactory
             new NullableTargetTransformerFactory(),
             new UniqueTypeTransformerFactory(),
             new DateTimeTransformerFactory(),
+            new NumberTransformerFactory(),
             new BuiltinTransformerFactory(),
             new ArrayShapeTransformerFactory(),
             new ArrayTransformerFactory(),

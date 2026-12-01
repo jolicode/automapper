@@ -32,8 +32,8 @@ automapper:
 ```
 
 The AutoMapper services **decorate** the Symfony ones, they do not remove them: any type that the
-AutoMapper does not handle (scalars, enums, `DateTimeInterface`, `DateInterval`, `DateTimeZone`, ...)
-is still streamed by the Symfony implementation. You keep injecting the standard interfaces:
+AutoMapper does not handle (scalars, enums, `DateTimeInterface`, `DateInterval`, `DateTimeZone`,
+`BcMath\Number`, `GMP`, ...) is still streamed by the Symfony implementation. You keep injecting the standard interfaces:
 
 ```php
 use Symfony\Component\JsonStreamer\StreamReaderInterface;

@@ -1,0 +1,9 @@
+AutoMapper\Tests\AutoMapperTest\Numbers\HasNumbers {
+  +bcmath: BcMath\Number {
+    +value: "1.50"
+    +scale: 2
+  }
+  +gmp: GMP {
+    value: 42
+  }
+}
