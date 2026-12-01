@@ -49,6 +49,7 @@ final readonly class PropertyConditionsGenerator
         $conditions[] = $this->propertyExistsForStdClass($metadata, $propertyMetadata);
         $conditions[] = $this->propertyExistsForArray($metadata, $propertyMetadata);
         $conditions[] = $this->nestedSourceIsAccessible($metadata, $propertyMetadata);
+        $conditions[] = self::variantGroupsCheck($metadata->variableRegistry, $propertyMetadata);
 
         if (!$onlyExists) {
             $conditions[] = $this->isAllowedAttribute($metadata, $propertyMetadata);
@@ -235,7 +236,7 @@ final readonly class PropertyConditionsGenerator
                     new Expr\Array_()
                 )
             ),
-            $this->contextGroupsIntersect($variableRegistry, $groups),
+            self::contextGroupsIntersect($variableRegistry, $groups),
         );
 
         if (!array_intersect($groups, $defaultGroups)) {
@@ -273,6 +274,56 @@ final readonly class PropertyConditionsGenerator
                 }, $groups))),
             ])
         );
+    }
+
+    /**
+     * When the property is one of the variants selected by the groups of the context (like the serialized names or paths
+     * bound to some groups), check that at least one of its required groups and none of its excluded groups is in the context.
+     *
+     * Unlike the other groups checks, it applies even when groups checking is disabled: it selects how the property is
+     * mapped, not whether it is mapped.
+     *
+     * ```php
+     * array_intersect($context[MapperContext::GROUPS] ?? [], ['required1', 'required2'])
+     *     && !array_intersect($context[MapperContext::GROUPS] ?? [], ['excluded1', 'excluded2'])
+     * ```
+     */
+    public static function variantGroupsCheck(VariableRegistry $variableRegistry, PropertyMetadata $propertyMetadata): ?Expr
+    {
+        $condition = null;
+
+        if ($propertyMetadata->requiredGroups) {
+            $condition = self::contextGroupsIntersect($variableRegistry, $propertyMetadata->requiredGroups);
+        }
+
+        if ($propertyMetadata->excludedGroups) {
+            $excluded = new Expr\BooleanNot(self::contextGroupsIntersect($variableRegistry, $propertyMetadata->excludedGroups));
+            $condition = null === $condition ? $excluded : new Expr\BinaryOp\BooleanAnd($condition, $excluded);
+        }
+
+        return $condition;
+    }
+
+    /**
+     * @param string[] $groups
+     */
+    private static function contextGroupsIntersect(VariableRegistry $variableRegistry, array $groups): Expr
+    {
+        $items = [];
+
+        foreach ($groups as $group) {
+            $items[] = create_expr_array_item(new Scalar\String_($group));
+        }
+
+        return new Expr\FuncCall(new Name('array_intersect'), [
+            new Arg(
+                new Expr\BinaryOp\Coalesce(
+                    new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::GROUPS)),
+                    new Expr\Array_()
+                )
+            ),
+            new Arg(new Expr\Array_($items)),
+        ]);
     }
 
     /**
@@ -322,26 +373,8 @@ final readonly class PropertyConditionsGenerator
                 new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::ENABLE_DEFAULT_GROUPS)),
                 new Expr\ConstFetch(new Name('false'))
             ),
-            $this->contextGroupsIntersect($variableRegistry, $defaultGroups),
+            self::contextGroupsIntersect($variableRegistry, $defaultGroups),
         );
-    }
-
-    /**
-     * @param string[] $groups
-     */
-    private function contextGroupsIntersect(VariableRegistry $variableRegistry, array $groups): Expr
-    {
-        return new Expr\FuncCall(new Name('array_intersect'), [
-            new Arg(
-                new Expr\BinaryOp\Coalesce(
-                    new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::GROUPS)),
-                    new Expr\Array_()
-                )
-            ),
-            new Arg(new Expr\Array_(array_map(static function (string $group) {
-                return create_expr_array_item(new Scalar\String_($group));
-            }, $groups))),
-        ]);
     }
 
     /**

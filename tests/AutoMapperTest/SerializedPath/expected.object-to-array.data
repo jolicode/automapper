@@ -1,0 +1,9 @@
+[
+  "mail" => "jane@example.com"
+  "profile" => [
+    "age" => 30
+    "identity" => [
+      "name" => "Jane"
+    ]
+  ]
+]

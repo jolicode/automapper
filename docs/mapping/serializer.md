@@ -82,6 +82,48 @@ class Source
 
 [More information on the Name converters](https://symfony.com/doc/current/components/serializer.html#converting-property-names-when-serializing-and-deserializing)
 
+### `#[SerializedPath]`
+
+The Symfony Serializer `#[SerializedPath]` attribute maps a property to a nested key of the array.
+
+```php
+use Symfony\Component\Serializer\Attribute\SerializedPath;
+
+class User
+{
+    #[SerializedPath('[profile][name]')]
+    public string $name; // mapped to and from ['profile' => ['name' => ...]]
+}
+```
+
+[More information on the SerializedPath attribute](https://symfony.com/doc/current/serializer.html)
+
+### Serialized names and paths per group
+
+With `symfony/serializer` 8.2 or later, the `#[SerializedName]` and `#[SerializedPath]` attributes can be repeated and
+bound to some groups. As with the Serializer, the name or path used depends on the groups of the context: the first one
+bound to one of these groups, in declaration order, otherwise the one not bound to any group.
+
+```php
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\SerializedName;
+use Symfony\Component\Serializer\Attribute\SerializedPath;
+
+class Book
+{
+    #[Groups(['public', 'admin'])]
+    #[SerializedName('book_title', groups: 'public')]
+    #[SerializedPath('[meta][title]', groups: 'admin')]
+    public string $title;
+}
+
+$autoMapper->map($book, 'array', [MapperContext::GROUPS => ['public']]); // ['book_title' => ...]
+$autoMapper->map($book, 'array', [MapperContext::GROUPS => ['admin']]);  // ['meta' => ['title' => ...]]
+```
+
+When mapping from an array, only the name or path selected by the groups is read: if it is missing, the property is
+not mapped, even if the array contains another name of this property.
+
 ### Normalizer Bridge
 
 Additionally, this library provide a normalizer which implements the `Symfony\Component\Serializer\Normalizer\NormalizerInterface`

@@ -20,6 +20,7 @@ use AutoMapper\EventListener\ObjectMapper\MapSourceListener;
 use AutoMapper\EventListener\ObjectMapper\MapTargetListener;
 use AutoMapper\EventListener\Symfony\ClassDiscriminatorListener;
 use AutoMapper\EventListener\Symfony\NameConverterListener;
+use AutoMapper\EventListener\Symfony\SerializedNameListener;
 use AutoMapper\EventListener\Symfony\SerializerGroupListener;
 use AutoMapper\EventListener\Symfony\SerializerIgnoreListener;
 use AutoMapper\EventListener\Symfony\SerializerMaxDepthListener;
@@ -200,6 +201,7 @@ final class MetadataFactory
             $this->eventDispatcher->dispatch($propertyEvent);
 
             $propertyEvents[$propertyEvent->target->property] = $propertyEvent;
+            $this->addVariants($propertyEvents, $propertyEvent);
         }
 
         foreach ($extractor->getProperties($mapperMetadata->target, withConstructorParameters: true, arrayLike: $mapperMetadata->isTargetArrayLike()) as $property) {
@@ -212,6 +214,7 @@ final class MetadataFactory
             $this->eventDispatcher->dispatch($propertyEvent);
 
             $propertyEvents[$propertyEvent->target->property] = $propertyEvent;
+            $this->addVariants($propertyEvents, $propertyEvent);
         }
 
         foreach ($mapperEvent->properties as $propertyEvent) {
@@ -227,13 +230,14 @@ final class MetadataFactory
             $key = $propertyEvent->target->property;
 
             // several ObjectMapper properties can write the same target property, they are all mapped in their order
-            if ($propertyEvent->isFromObjectMapper) {
-                for ($index = 1; isset($propertyEvents[$key]) && $propertyEvents[$key]->isFromObjectMapper; ++$index) {
+            if ($propertyEvent->isFromObjectMapper && isset($propertyEvents[$key]) && $propertyEvents[$key]->isFromObjectMapper) {
+                for ($index = 1; isset($propertyEvents[$key]); ++$index) {
                     $key = $propertyEvent->target->property . '#' . $index;
                 }
             }
 
             $propertyEvents[$key] = $propertyEvent;
+            $this->addVariants($propertyEvents, $propertyEvent);
         }
 
         // Sort transformations by property name, to ensure consistent order, and easier debugging
@@ -347,6 +351,8 @@ final class MetadataFactory
                 $propertyMappedEvent->groups,
                 $propertyMappedEvent->disableGroupsCheck ?? !$mapperCheckGroups,
                 $propertyMappedEvent->identifier ?? false,
+                $propertyMappedEvent->requiredGroups,
+                $propertyMappedEvent->excludedGroups,
             );
         }
 
@@ -361,6 +367,24 @@ final class MetadataFactory
             $mapperEvent->sourceDiscriminator,
             $mapperEvent->targetDiscriminator,
         );
+    }
+
+    /**
+     * Variants write the same property as the event they come from, they get their own key so that they are all mapped.
+     *
+     * @param array<string, PropertyMetadataEvent> $propertyEvents
+     */
+    private function addVariants(array &$propertyEvents, PropertyMetadataEvent $propertyEvent): void
+    {
+        foreach ($propertyEvent->variants as $variant) {
+            $key = $variant->target->property;
+
+            for ($index = 1; isset($propertyEvents[$key]); ++$index) {
+                $key = $variant->target->property . '#' . $index;
+            }
+
+            $propertyEvents[$key] = $variant;
+        }
     }
 
     /**
@@ -400,6 +424,8 @@ final class MetadataFactory
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializerMaxDepthListener($classMetadataFactory));
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializerGroupListener($classMetadataFactory));
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializerIgnoreListener($classMetadataFactory));
+            // copies the property metadata into its variants, so it must run after the other listeners
+            $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializedNameListener($classMetadataFactory), -128);
             $eventDispatcher->addListener(GenerateMapperEvent::class, new ClassDiscriminatorListener(new ClassDiscriminatorFromClassMetadata($classMetadataFactory), $configuration));
         } elseif (null !== $nameConverter) {
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new NameConverterListener($nameConverter));

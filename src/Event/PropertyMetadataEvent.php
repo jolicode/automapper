@@ -14,7 +14,20 @@ use AutoMapper\Transformer\TransformerInterface;
 final class PropertyMetadataEvent
 {
     /**
+     * Other ways of mapping this property, each one selected by the groups of the context, e.g. the serialized
+     * names and paths of the Serializer bound to some groups.
+     *
+     * Their conditions must exclude each other and this property: they all write the same value, only one of them
+     * should be mapped.
+     *
+     * @var list<PropertyMetadataEvent>
+     */
+    public array $variants = [];
+
+    /**
      * @param string[]|null $groups
+     * @param string[]|null $requiredGroups groups of which at least one must be in the context, on top of the other groups checks
+     * @param string[]|null $excludedGroups groups of which none must be in the context
      */
     public function __construct(
         public readonly MapperMetadata $mapperMetadata,
@@ -37,6 +50,34 @@ final class PropertyMetadataEvent
          * write the same target property, they are then all mapped in their order instead of the last one replacing the others.
          */
         public readonly bool $isFromObjectMapper = false,
+        public ?array $requiredGroups = null,
+        public ?array $excludedGroups = null,
     ) {
+    }
+
+    /**
+     * Creates a copy of this property, to be mapped as one of its variants.
+     */
+    public function createVariant(): self
+    {
+        return new self(
+            mapperMetadata: $this->mapperMetadata,
+            source: clone $this->source,
+            target: clone $this->target,
+            maxDepth: $this->maxDepth,
+            transformer: $this->transformer,
+            dateTimeFormat: $this->dateTimeFormat,
+            ignored: $this->ignored,
+            ignoreReason: $this->ignoreReason,
+            if: $this->if,
+            groups: $this->groups,
+            disableGroupsCheck: $this->disableGroupsCheck,
+            priority: $this->priority,
+            isFromDefaultExtractor: $this->isFromDefaultExtractor,
+            extractTypesFromGetter: $this->extractTypesFromGetter,
+            identifier: $this->identifier,
+            requiredGroups: $this->requiredGroups,
+            excludedGroups: $this->excludedGroups,
+        );
     }
 }
