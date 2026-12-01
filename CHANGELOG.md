@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Symfony Uids are now read from any of these formats
 - Apply the Symfony JsonStreamer `default_options` configuration when streaming JSON through the
   AutoMapper, and allow to pass default options to its reader and writer
+- Add an `ignored_groups` context option, also mapped from the serializer `AbstractNormalizer::IGNORED_GROUPS`, to exclude the properties belonging to the given groups
 
 ### Fixed
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias
