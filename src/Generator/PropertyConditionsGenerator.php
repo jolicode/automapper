@@ -54,11 +54,15 @@ final readonly class PropertyConditionsGenerator
             $conditions[] = $this->isAllowedAttribute($metadata, $propertyMetadata);
 
             if (!$propertyMetadata->disableGroupsCheck) {
-                $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->groups); // Property groups
+                $sourceDefaultGroups = $this->defaultGroups($metadata->mapperMetadata->isSourceArrayLike() ? null : $metadata->mapperMetadata->source);
+                $targetDefaultGroups = $this->defaultGroups($metadata->mapperMetadata->isTargetArrayLike() ? null : $metadata->mapperMetadata->target);
+                $defaultGroups = array_values(array_unique([...$sourceDefaultGroups, ...$targetDefaultGroups]));
+
+                $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->groups, $defaultGroups); // Property groups
 
                 if ($propertyMetadata->groups === null) {
-                    $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->source->groups); // Source groups
-                    $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->target->groups); // Target groups
+                    $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->source->groups, $sourceDefaultGroups); // Source groups
+                    $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->target->groups, $targetDefaultGroups); // Target groups
                 }
 
                 // Ignored groups exclude the property whatever its groups come from, even the overridden ones
@@ -68,7 +72,7 @@ final readonly class PropertyConditionsGenerator
                     ...$propertyMetadata->target->groups ?? [],
                 ])));
 
-                $conditions[] = $this->noGroupsCheck($metadata, $propertyMetadata);
+                $conditions[] = $this->noGroupsCheck($metadata, $propertyMetadata, $defaultGroups);
             }
 
             $conditions[] = $this->maxDepthCheck($metadata, $propertyMetadata);
@@ -186,21 +190,44 @@ final readonly class PropertyConditionsGenerator
     }
 
     /**
+     * The groups an ungrouped property belongs to when the `enable_default_groups` option is set: `Default` and the
+     * short name of the class.
+     *
+     * @return string[]
+     */
+    private function defaultGroups(?string $class): array
+    {
+        if (null === $class) {
+            return ['Default'];
+        }
+
+        return ['Default', (false !== $nsSep = strrpos($class, '\\')) ? substr($class, $nsSep + 1) : $class];
+    }
+
+    /**
      * When there is groups associated we check if the context has the same groups.
      *
      * ```php
      * (null !== $context[MapperContext::GROUPS] ?? null && array_intersect($context[MapperContext::GROUPS] ?? [], ['group1', 'group2']))
      * ```
      *
+     * When some of the groups are default groups, the `enable_default_groups` option also allows them through any
+     * default group in the context.
+     *
+     * ```php
+     * || (($context[MapperContext::ENABLE_DEFAULT_GROUPS] ?? false) && array_intersect($context[MapperContext::GROUPS] ?? [], ['Default', 'ClassName']))
+     * ```
+     *
      * @param string[]|null $groups
+     * @param string[]      $defaultGroups
      */
-    private function groupsCheck(VariableRegistry $variableRegistry, ?array $groups = []): ?Expr
+    private function groupsCheck(VariableRegistry $variableRegistry, ?array $groups = [], array $defaultGroups = []): ?Expr
     {
         if (!$groups) {
             return null;
         }
 
-        return new Expr\BinaryOp\BooleanAnd(
+        $condition = new Expr\BinaryOp\BooleanAnd(
             new Expr\BinaryOp\NotIdentical(
                 new Expr\ConstFetch(new Name('null')),
                 new Expr\BinaryOp\Coalesce(
@@ -208,18 +235,14 @@ final readonly class PropertyConditionsGenerator
                     new Expr\Array_()
                 )
             ),
-            new Expr\FuncCall(new Name('array_intersect'), [
-                new Arg(
-                    new Expr\BinaryOp\Coalesce(
-                        new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::GROUPS)),
-                        new Expr\Array_()
-                    )
-                ),
-                new Arg(new Expr\Array_(array_map(static function (string $group) {
-                    return create_expr_array_item(new Scalar\String_($group));
-                }, $groups))),
-            ])
+            $this->contextGroupsIntersect($variableRegistry, $groups),
         );
+
+        if (!array_intersect($groups, $defaultGroups)) {
+            return $condition;
+        }
+
+        return new Expr\BinaryOp\BooleanOr($condition, $this->defaultGroupsCheck($variableRegistry, $defaultGroups));
     }
 
     /**
@@ -258,24 +281,67 @@ final readonly class PropertyConditionsGenerator
      * ```php
      * (!array_key_exists(MapperContext::GROUPS, $context) || !$context[MapperContext::GROUPS])
      * ```
+     *
+     * With the `enable_default_groups` option, the property is in the default groups.
+     *
+     * ```php
+     * || (($context[MapperContext::ENABLE_DEFAULT_GROUPS] ?? false) && array_intersect($context[MapperContext::GROUPS] ?? [], ['Default', 'ClassName']))
+     * ```
+     *
+     * @param string[] $defaultGroups
      */
-    private function noGroupsCheck(GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata): ?Expr
+    private function noGroupsCheck(GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata, array $defaultGroups): ?Expr
     {
         if ($propertyMetadata->groups || $propertyMetadata->target->groups || $propertyMetadata->source->groups) {
             return null;
         }
 
         return new Expr\BinaryOp\BooleanOr(
-            new Expr\BooleanNot(
-                new Expr\FuncCall(new Name('array_key_exists'), [
-                    new Arg(new Scalar\String_(MapperContext::GROUPS)),
-                    new Arg($metadata->variableRegistry->getContext()),
-                ])
+            new Expr\BinaryOp\BooleanOr(
+                new Expr\BooleanNot(
+                    new Expr\FuncCall(new Name('array_key_exists'), [
+                        new Arg(new Scalar\String_(MapperContext::GROUPS)),
+                        new Arg($metadata->variableRegistry->getContext()),
+                    ])
+                ),
+                new Expr\BooleanNot(
+                    new Expr\ArrayDimFetch($metadata->variableRegistry->getContext(), new Scalar\String_(MapperContext::GROUPS))
+                )
             ),
-            new Expr\BooleanNot(
-                new Expr\ArrayDimFetch($metadata->variableRegistry->getContext(), new Scalar\String_(MapperContext::GROUPS))
-            )
+            $this->defaultGroupsCheck($metadata->variableRegistry, $defaultGroups),
         );
+    }
+
+    /**
+     * @param string[] $defaultGroups
+     */
+    private function defaultGroupsCheck(VariableRegistry $variableRegistry, array $defaultGroups): Expr
+    {
+        return new Expr\BinaryOp\BooleanAnd(
+            new Expr\BinaryOp\Coalesce(
+                new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::ENABLE_DEFAULT_GROUPS)),
+                new Expr\ConstFetch(new Name('false'))
+            ),
+            $this->contextGroupsIntersect($variableRegistry, $defaultGroups),
+        );
+    }
+
+    /**
+     * @param string[] $groups
+     */
+    private function contextGroupsIntersect(VariableRegistry $variableRegistry, array $groups): Expr
+    {
+        return new Expr\FuncCall(new Name('array_intersect'), [
+            new Arg(
+                new Expr\BinaryOp\Coalesce(
+                    new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::GROUPS)),
+                    new Expr\Array_()
+                )
+            ),
+            new Arg(new Expr\Array_(array_map(static function (string $group) {
+                return create_expr_array_item(new Scalar\String_($group));
+            }, $groups))),
+        ]);
     }
 
     /**

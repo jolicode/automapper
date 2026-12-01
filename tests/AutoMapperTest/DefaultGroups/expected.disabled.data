@@ -1,0 +1,5 @@
+AutoMapper\Tests\AutoMapperTest\DefaultGroups\AuthorDTO {
+  +name: null
+  +email: null
+  +bio: null
+}

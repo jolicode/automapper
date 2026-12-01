@@ -13,6 +13,9 @@ declare(strict_types=1);
 
 namespace AutoMapper\Tests\Normalizer\Features;
 
+use AutoMapper\Tests\Fixtures\Normalizer\DefaultGroupsConferenceDummy;
+use AutoMapper\Tests\Fixtures\Normalizer\DefaultGroupsDummy;
+use AutoMapper\Tests\Fixtures\Normalizer\DefaultGroupsTalkDummy;
 use AutoMapper\Tests\Fixtures\Normalizer\GroupDummy;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -122,5 +125,58 @@ trait GroupsTestTrait
             null,
             ['groups' => ['a', 'b'], 'ignored_groups' => ['b']]
         ));
+    }
+
+    public function testNormalizeWithDefaultGroups(): void
+    {
+        $normalizer = $this->getNormalizerForGroups();
+
+        // Without the option, ungrouped properties are not in the Default and class short name groups.
+        $this->assertEqualsCanonicalizing(['defaultGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, ['groups' => ['Default']])));
+        $this->assertEqualsCanonicalizing(['classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, ['groups' => ['DefaultGroupsDummy']])));
+
+        $context = ['enable_default_groups' => true];
+
+        // Ungrouped properties match Default and class short name groups when the option is on.
+        $this->assertEqualsCanonicalizing(['noGroup', 'defaultGroup', 'classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['Default']])));
+        $this->assertEqualsCanonicalizing(['noGroup', 'defaultGroup', 'classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['DefaultGroupsDummy']])));
+
+        // Custom groups alone exclude ungrouped properties even when the option is on.
+        $this->assertEqualsCanonicalizing(['customGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['custom']])));
+
+        $this->assertEqualsCanonicalizing(['noGroup', 'customGroup', 'defaultGroup', 'classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['Default', 'custom']])));
+        $this->assertEqualsCanonicalizing(['noGroup', 'customGroup', 'defaultGroup', 'classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['DefaultGroupsDummy', 'custom']])));
+    }
+
+    public function testNormalizeNestedObjectsWithDefaultGroups(): void
+    {
+        $normalizer = $this->getNormalizerForGroups();
+
+        $conference = new DefaultGroupsConferenceDummy();
+        $conference->talks = [new DefaultGroupsTalkDummy()];
+
+        $context = ['enable_default_groups' => true];
+
+        $this->assertSame(['name' => 'SymfonyCon'], $normalizer->normalize($conference, null, $context + ['groups' => ['Default']]));
+        $this->assertSame(['name' => 'SymfonyCon', 'talks' => [['title' => 'Keynote']]], $normalizer->normalize($conference, null, $context + ['groups' => ['Default', 'detail']]));
+    }
+
+    public function testDenormalizeWithDefaultGroups(): void
+    {
+        $normalizer = $this->getDenormalizerForGroups();
+
+        $data = ['noGroup' => 'a', 'customGroup' => 'b', 'defaultGroup' => 'c', 'classGroup' => 'd'];
+
+        $expected = new DefaultGroupsDummy();
+        $expected->noGroup = 'a';
+        $expected->defaultGroup = 'c';
+        $expected->classGroup = 'd';
+
+        $this->assertEquals($expected, $normalizer->denormalize($data, DefaultGroupsDummy::class, null, ['enable_default_groups' => true, 'groups' => ['Default']]));
+
+        $expected = new DefaultGroupsDummy();
+        $expected->defaultGroup = 'c';
+
+        $this->assertEquals($expected, $normalizer->denormalize($data, DefaultGroupsDummy::class, null, ['groups' => ['Default']]));
     }
 }

@@ -35,6 +35,20 @@ In this case a property flagged with both the `read` and `internal` groups will 
 property are checked, including the serializer `#[Groups]` overridden by the `groups` argument of `#[MapTo]` or `#[MapFrom]`. When used through the
 Symfony Serializer, the `AbstractNormalizer::IGNORED_GROUPS` option is supported.
 
+### Default groups
+
+When the `enable_default_groups` option is set, properties without groups belong to the `Default` group and to the
+group named after the short name of their class, like the Symfony Serializer does with the
+`AbstractNormalizer::ENABLE_DEFAULT_GROUPS` option.
+
+```php
+$source = new User();
+$target = $autoMapper->map($source, UserDTO::class, ['groups' => ['Default'], 'enable_default_groups' => true]);
+```
+
+In this case properties without groups are mapped, as well as properties in the `Default`, `User` or `UserDTO` groups.
+Requesting only other groups still excludes the properties without groups.
+
 ### Allowed attributes
 
 Allowed attributes allow you to define a subset of properties that should be mapped. This is
