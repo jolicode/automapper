@@ -63,6 +63,51 @@ final readonly class UserController
 > Symfony streams a top-level `BcMath\Number` or `GMP` since Symfony 8.2 only. As properties of an object
 > mapped by the AutoMapper, they are streamed as numeric strings whatever the Symfony version.
 
+## Custom value objects
+
+Since Symfony 8.1, the JsonStreamer can stream your own value objects as scalars, through a service
+implementing `ValueObjectTransformerInterface` (tagged `json_streamer.value_object_transformer`,
+which is done automatically with autoconfiguration). The AutoMapper picks these transformers up: a
+value object having one is streamed by its transformer, both at the top level and when it is a
+property of an object mapped by the AutoMapper.
+
+```php
+use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
+use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+
+/**
+ * @implements ValueObjectTransformerInterface<Money, string>
+ */
+final class MoneyValueObjectTransformer implements ValueObjectTransformerInterface
+{
+    public function transform(object $object, array $options = []): string
+    {
+        return $object->amount . ' ' . $object->currency;
+    }
+
+    public function reverseTransform(int|float|string|bool|null $scalar, array $options = []): Money
+    {
+        [$amount, $currency] = explode(' ', (string) $scalar);
+
+        return new Money((int) $amount, $currency);
+    }
+
+    public static function getStreamValueType(): BuiltinType
+    {
+        return Type::string();
+    }
+
+    public static function getValueObjectClassName(): string
+    {
+        return Money::class;
+    }
+}
+```
+
+An `Invoice` with a `Money $total` property is then streamed as `{"total":"10 EUR"}`. The other
+mappings (to an array, to another object, ...) are not affected.
+
 ## Only using registered mappings
 
 By default every object type goes through the AutoMapper. If you would rather opt in explicitly, set

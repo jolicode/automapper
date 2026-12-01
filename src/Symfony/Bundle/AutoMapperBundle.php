@@ -6,6 +6,7 @@ namespace AutoMapper\Symfony\Bundle;
 
 use AutoMapper\Symfony\Bundle\DependencyInjection\AutoMapperExtension;
 use AutoMapper\Symfony\Bundle\DependencyInjection\Compiler\DoctrineCompilerPass;
+use AutoMapper\Symfony\Bundle\DependencyInjection\Compiler\JsonStreamerValueObjectPass;
 use AutoMapper\Symfony\Bundle\DependencyInjection\Compiler\MapperServiceLocatorPass;
 use AutoMapper\Symfony\Bundle\DependencyInjection\Compiler\TransformerFactoryPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -19,6 +20,8 @@ class AutoMapperBundle extends Bundle
         parent::build($container);
 
         $container->addCompilerPass(new DoctrineCompilerPass());
+        // registers mapper services, so it must run before the mapper service locator is built
+        $container->addCompilerPass(new JsonStreamerValueObjectPass());
         $container->addCompilerPass(new MapperServiceLocatorPass());
         $container->addCompilerPass(new TransformerFactoryPass());
     }

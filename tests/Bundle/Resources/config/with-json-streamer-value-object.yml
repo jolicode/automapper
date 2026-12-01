@@ -1,0 +1,6 @@
+automapper:
+    class_prefix: "Symfony_Mapper_With_Json_Streamer_Value_Object"
+
+services:
+    AutoMapper\Tests\Fixtures\JsonStreamer\MoneyValueObjectTransformer:
+        tags: ['json_streamer.value_object_transformer']

@@ -23,6 +23,8 @@ use AutoMapper\Tests\Bundle\Resources\App\Entity\FooMapTo;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\SomeEnum;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\User;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\UserDTO;
+use AutoMapper\Tests\Fixtures\JsonStreamer\Invoice;
+use AutoMapper\Tests\Fixtures\JsonStreamer\Money;
 use AutoMapper\Tests\ObjectMapper\Fixtures\A;
 use AutoMapper\Tests\ObjectMapper\Fixtures\B;
 use AutoMapper\Tests\ObjectMapper\Fixtures\C;
@@ -35,6 +37,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\JsonStreamer\StreamReaderInterface;
 use Symfony\Component\JsonStreamer\StreamWriterInterface;
+use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
 use Symfony\Component\ObjectMapper\ObjectMapperInterface;
 use Symfony\Component\TypeInfo\Type;
 
@@ -362,6 +365,34 @@ class ServiceInstantiationTest extends WebTestCase
 
         // a scalar is not something the AutoMapper owns: the decorated Symfony writer handles it
         self::assertSame('"foo"', (string) $writer->write('foo', Type::string()));
+    }
+
+    public function testJsonStreamerDelegatesCustomValueObjectsToTheirTransformer(): void
+    {
+        if (!interface_exists(ValueObjectTransformerInterface::class)) {
+            self::markTestSkipped('Value objects are supported by the JsonStreamer since Symfony 8.1.');
+        }
+
+        static::bootKernel([
+            'additionalConfigFile' => __DIR__ . '/Resources/config/with-json-streamer-value-object.yml',
+        ]);
+        $container = self::getContainer();
+        $reader = $container->get(StreamReaderInterface::class);
+        $writer = $container->get(StreamWriterInterface::class);
+
+        // at the top level, by the Symfony implementation
+        self::assertSame('"10 EUR"', (string) $writer->write(new Money(10, 'EUR'), Type::object(Money::class)));
+        self::assertEquals(new Money(10, 'EUR'), $reader->read('"10 EUR"', Type::object(Money::class)));
+
+        // nested in an object mapped by the AutoMapper
+        $invoice = new Invoice();
+        $invoice->reference = 'F-1';
+        $invoice->total = new Money(10, 'EUR');
+
+        $json = (string) $writer->write($invoice, Type::object(Invoice::class));
+
+        self::assertJsonStringEqualsJsonString('{"reference":"F-1","total":"10 EUR"}', $json);
+        self::assertEquals($invoice, $reader->read($json, Type::object(Invoice::class)));
     }
 
     public function testMapFromClassWithPrivatePropertyPhpstan(): void

@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Resolve templates inherited through `@extends`, `@implements` and `@use`, and PHPDoc types inherited from parent classes, with Symfony 8.2
 - Read and write properties through the accessors declared with the `#[WithAccessors]` attribute of Symfony 8.2
 - Map object shapes (`object{name: string, age?: int}`) to and from `\stdClass`, objects and arrays, with Symfony 8.1
+- Stream custom value objects with their Symfony JsonStreamer value object transformer, both at the
+  top level and nested in an object mapped by the AutoMapper
 
 ### Fixed
 - Stream `BcMath\Number` and `GMP` properties as numeric strings with the JSON streamer, map them from
