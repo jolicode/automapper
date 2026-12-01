@@ -1,0 +1,10 @@
+AutoMapper\Tests\AutoMapperTest\GenericTemplateInheritance\CircleBoxDto {
+  +item: AutoMapper\Tests\AutoMapperTest\GenericTemplateInheritance\CircleDto {
+    +radius: 1.5
+  }
+  +items: [
+    AutoMapper\Tests\AutoMapperTest\GenericTemplateInheritance\CircleDto {
+      +radius: 2.5
+    }
+  ]
+}

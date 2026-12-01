@@ -1,0 +1,5 @@
+AutoMapper\Tests\AutoMapperTest\GenericTemplateInheritance\CirclePayload {
+  +payload: AutoMapper\Tests\AutoMapperTest\GenericTemplateInheritance\Circle {
+    +radius: 4.5
+  }
+}
