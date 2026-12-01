@@ -6,8 +6,10 @@ namespace AutoMapper\Transformer;
 
 use AutoMapper\Generator\UniqueVariableScope;
 use AutoMapper\Metadata\PropertyMetadata;
+use AutoMapper\ObjectMapper\TransformCaller;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Name;
 use PhpParser\Node\Scalar;
 
 /**
@@ -24,26 +26,19 @@ final class ServiceLocatorTransformer implements TransformerInterface
 
     public function transform(Expr $input, Expr $target, PropertyMetadata $propertyMapping, UniqueVariableScope $uniqueVariableScope, Expr $source, ?Expr $existingValue = null): array
     {
-        /** $this->serviceLocator?->get($serviceId)->__invoke($value, $source, $context) */
+        /** TransformCaller::call($this->serviceLocator->get($serviceId), $value, $source, $result, $context) */
         return [
-            new Expr\MethodCall(
-                new Expr\MethodCall(
-                    new Expr\NullsafePropertyFetch(
-                        new Expr\Variable('this'),
-                        'serviceLocator'
-                    ),
+            new Expr\StaticCall(new Name\FullyQualified(TransformCaller::class), 'call', [
+                new Arg(new Expr\MethodCall(
+                    new Expr\PropertyFetch(new Expr\Variable('this'), 'serviceLocator'),
                     'get',
-                    [
-                        new Arg(new Scalar\String_($this->serviceId)),
-                    ]
-                ),
-                '__invoke',
-                [
-                    new Arg($input),
-                    new Arg($source),
-                    new Arg(new Expr\Variable('result')),
-                ]
-            ),
+                    [new Arg(new Scalar\String_($this->serviceId))],
+                )),
+                new Arg($input),
+                new Arg($source),
+                new Arg(new Expr\Variable('result')),
+                new Arg(new Expr\Variable('context')),
+            ]),
             [],
         ];
     }

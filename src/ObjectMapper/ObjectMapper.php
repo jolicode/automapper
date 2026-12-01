@@ -78,6 +78,7 @@ final readonly class ObjectMapper implements ObjectMapperInterface
         return $this->autoMapper->map($source, $target, [
             MapperContext::SKIP_UNINITIALIZED_VALUES => true,
             MapperContext::INITIALIZE_LAZY_OBJECT => true,
+            MapperContext::OBJECT_MAPPER => $this,
         ]);
     }
 
@@ -90,7 +91,7 @@ final readonly class ObjectMapper implements ObjectMapperInterface
             return \call_user_func($fn, $value);
         }
 
-        return $fn($value, $source, $target);
+        return TransformCaller::call($fn, $value, $source, $target, [MapperContext::OBJECT_MAPPER => $this]);
     }
 
     /**

@@ -41,6 +41,7 @@ use AutoMapper\Exception\InvalidArgumentException;
  *   "initialize_lazy_object"?: bool,
  *   "lazy_mapping"?: bool,
  *   "stream"?: bool,
+ *   "object_mapper"?: \Symfony\Component\ObjectMapper\ObjectMapperInterface,
  * }
  */
 class MapperContext
@@ -93,6 +94,13 @@ class MapperContext
      * once and cannot be counted or rewound, but never hold more than a single element.
      */
     public const string STREAM = 'stream';
+
+    /**
+     * The object mapper injected into the transforms implementing the Symfony ObjectMapperAwareInterface.
+     *
+     * @internal set by the object mapper bridge
+     */
+    public const string OBJECT_MAPPER = 'object_mapper';
 
     /** @var MapperContextArray */
     private array $context = [

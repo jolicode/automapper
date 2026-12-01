@@ -10,6 +10,7 @@ use AutoMapper\Generator\Shared\DiscriminatorStatementsGenerator;
 use AutoMapper\MapperContext;
 use AutoMapper\Metadata\GeneratorMetadata;
 use AutoMapper\Metadata\Provider;
+use AutoMapper\ObjectMapper\TransformCaller;
 use AutoMapper\Provider\EarlyReturn;
 use PhpParser\Comment;
 use PhpParser\Node\Arg;
@@ -465,9 +466,20 @@ final readonly class MapMethodStatementsGenerator
              * $this->serviceLocator->get($metadata->provider)($source, $context);
              * ```
              */
-            $providerExpression = new Expr\FuncCall(new Expr\MethodCall(new Expr\PropertyFetch(new Expr\Variable('this'), 'serviceLocator'), 'get', [
+            $serviceExpression = new Expr\MethodCall(new Expr\PropertyFetch(new Expr\Variable('this'), 'serviceLocator'), 'get', [
                 new Arg(new Scalar\String_($metadata->provider->value)),
-            ]), $args);
+            ]);
+
+            if ($metadata->provider->isFromObjectMapper) {
+                // TransformCaller::call($this->serviceLocator->get($metadata->provider), ..., $context);
+                $providerExpression = new Expr\StaticCall(new Name\FullyQualified(TransformCaller::class), 'call', [
+                    new Arg($serviceExpression),
+                    ...$args,
+                    new Arg($variableRegistry->getContext()),
+                ]);
+            } else {
+                $providerExpression = new Expr\FuncCall($serviceExpression, $args);
+            }
         } else {
             /*
              * Get result from provider if available

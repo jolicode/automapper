@@ -56,6 +56,20 @@ use AutoMapper\Tests\ObjectMapper\Fixtures\MultipleTargetProperty\C as MultipleT
 use AutoMapper\Tests\ObjectMapper\Fixtures\MultipleTargets\A as MultipleTargetsA;
 use AutoMapper\Tests\ObjectMapper\Fixtures\MultipleTargets\C as MultipleTargetsC;
 use AutoMapper\Tests\ObjectMapper\Fixtures\MyProxy;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\AwareClassTransform;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\AwareTransform;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\CollectionTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\CollectionWithTargetClass;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\Item as ObjectMapperAwareItem;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\ItemTarget as ObjectMapperAwareItemTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\NestedProvidedSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\NestedProvidedTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\PlainItem;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\PlainItemTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\ProvidedSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\ProvidedTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\Source as ObjectMapperAwareSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\Target as ObjectMapperAwareTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\PartialInput\FinalInput;
 use AutoMapper\Tests\ObjectMapper\Fixtures\PartialInput\PartialInput;
 use AutoMapper\Tests\ObjectMapper\Fixtures\PromotedConstructor\Source as PromotedConstructorSource;
@@ -97,7 +111,9 @@ use Symfony\Component\ObjectMapper\Metadata\Mapping;
 use Symfony\Component\ObjectMapper\Metadata\ObjectMapperMetadataFactoryInterface;
 use Symfony\Component\ObjectMapper\Metadata\ReflectionObjectMapperMetadataFactory;
 use Symfony\Component\ObjectMapper\Metadata\ReverseClassObjectMapperMetadataFactory;
+use Symfony\Component\ObjectMapper\ObjectMapperAwareInterface;
 use Symfony\Component\ObjectMapper\ObjectMapperInterface;
+use Symfony\Component\ObjectMapper\Transform\MapCollection;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 
 final class ObjectMapperTest extends AutoMapperTestCase
@@ -603,6 +619,63 @@ final class ObjectMapperTest extends AutoMapperTestCase
         $this->assertSame('foo', $target->name);
     }
 
+    public function testObjectMapperAwareTransformsReceiveTheObjectMapper(): void
+    {
+        $source = new ObjectMapperAwareSource();
+        $source->items = [new ObjectMapperAwareItem()];
+        $mapper = $this->createObjectMapper();
+
+        $target = $mapper->map($source);
+
+        $this->assertInstanceOf(ObjectMapperAwareTarget::class, $target);
+        $this->assertSame(ObjectMapper::class, $target->inline);
+        $this->assertSame(ObjectMapper::class, $target->service);
+        $this->assertCount(1, $target->items);
+        $this->assertInstanceOf(ObjectMapperAwareItemTarget::class, $target->items[0]);
+
+        // MapCollection is object mapper aware since Symfony 8.1
+        if (is_a(MapCollection::class, ObjectMapperAwareInterface::class, true)) {
+            $this->assertSame(ObjectMapper::class, $target->items[0]->mapper);
+        }
+    }
+
+    public function testObjectMapperAwareClassTransformReceivesTheObjectMapper(): void
+    {
+        $mapper = $this->createObjectMapper();
+
+        $target = $mapper->map(new ProvidedSource());
+
+        $this->assertInstanceOf(ProvidedTarget::class, $target);
+        $this->assertSame(ObjectMapper::class, $target->mapper);
+        $this->assertSame('foo', $target->name);
+
+        $source = new NestedProvidedSource();
+        $source->provided = new ProvidedSource();
+        $target = $mapper->map($source);
+
+        $this->assertInstanceOf(NestedProvidedTarget::class, $target);
+        $this->assertSame(ObjectMapper::class, $target->provided->mapper);
+        $this->assertSame('foo', $target->provided->name);
+    }
+
+    public function testTransformCollectionWithTargetClass(): void
+    {
+        if (!property_exists(MapCollection::class, 'targetClass')) {
+            $this->markTestSkipped('The "targetClass" option of MapCollection requires symfony/object-mapper 8.1 or higher.');
+        }
+
+        $source = new CollectionWithTargetClass();
+        $source->items = [new PlainItem('a'), new PlainItem('b')];
+        $mapper = $this->createObjectMapper();
+
+        $target = $mapper->map($source, CollectionTarget::class);
+
+        $this->assertCount(2, $target->items);
+        $this->assertInstanceOf(PlainItemTarget::class, $target->items[0]);
+        $this->assertSame('a', $target->items[0]->name);
+        $this->assertSame('b', $target->items[1]->name);
+    }
+
     #[RequiresPhp('>=8.4.0')]
     public function testEmbedsAreLazyLoadedByDefault(): void
     {
@@ -683,6 +756,8 @@ final class ObjectMapperTest extends AutoMapperTestCase
             new TransformCallable(),
             new ConditionCallable(),
             new ServiceLoadedValueTransformer($this->service, $metadataFactory),
+            new AwareTransform(),
+            new AwareClassTransform(),
         ]));
     }
 }
