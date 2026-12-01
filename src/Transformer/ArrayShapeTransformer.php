@@ -13,9 +13,10 @@ use PhpParser\Node\Scalar;
 use PhpParser\Node\Stmt;
 
 /**
- * Transformer for array shape types (array{key: type, ...}).
+ * Transformer for array shape types (array{key: type, ...}) and object shape types (object{key: type, ...}).
  *
- * Applies per-key sub-transformers instead of a uniform loop.
+ * Applies per-key sub-transformers instead of a uniform loop, reading the keys from an array or the properties
+ * of an object, and writing them to an array or a \stdClass.
  *
  * @internal
  */
@@ -26,6 +27,8 @@ final readonly class ArrayShapeTransformer implements \Stringable, TransformerIn
      */
     public function __construct(
         private array $fieldTransformers,
+        private bool $sourceIsObject = false,
+        private bool $targetIsObject = false,
     ) {
     }
 
@@ -34,12 +37,12 @@ final readonly class ArrayShapeTransformer implements \Stringable, TransformerIn
         $valuesVar = new Expr\Variable($uniqueVariableScope->getUniqueName('values'));
 
         $statements = [
-            new Stmt\Expression(new Expr\Assign($valuesVar, new Expr\Array_())),
+            new Stmt\Expression(new Expr\Assign($valuesVar, $this->targetIsObject ? new Expr\New_(new Name\FullyQualified(\stdClass::class)) : new Expr\Array_())),
         ];
 
         foreach ($this->fieldTransformers as $key => $field) {
             $keyExpr = \is_int($key) ? new Scalar\Int_($key) : new Scalar\String_($key);
-            $fieldInput = new Expr\ArrayDimFetch($input, $keyExpr);
+            $fieldInput = $this->sourceIsObject ? $this->propertyFetch($input, $key) : new Expr\ArrayDimFetch($input, $keyExpr);
 
             [$fieldOutput, $fieldStatements] = $field['transformer']->transform(
                 $fieldInput,
@@ -51,16 +54,15 @@ final readonly class ArrayShapeTransformer implements \Stringable, TransformerIn
             );
 
             $assignStmt = new Stmt\Expression(
-                new Expr\Assign(new Expr\ArrayDimFetch($valuesVar, $keyExpr), $fieldOutput)
+                new Expr\Assign($this->targetIsObject ? $this->propertyFetch($valuesVar, $key) : new Expr\ArrayDimFetch($valuesVar, $keyExpr), $fieldOutput)
             );
             $fieldStatements[] = $assignStmt;
 
             if ($field['optional']) {
                 $statements[] = new Stmt\If_(
-                    new Expr\FuncCall(new Name('array_key_exists'), [
-                        new Arg($keyExpr),
-                        new Arg($input),
-                    ]),
+                    $this->sourceIsObject
+                        ? new Expr\FuncCall(new Name('property_exists'), [new Arg($input), new Arg(new Scalar\String_((string) $key))])
+                        : new Expr\FuncCall(new Name('array_key_exists'), [new Arg($keyExpr), new Arg($input)]),
                     ['stmts' => $fieldStatements],
                 );
             } else {
@@ -69,6 +71,17 @@ final readonly class ArrayShapeTransformer implements \Stringable, TransformerIn
         }
 
         return [$valuesVar, $statements];
+    }
+
+    private function propertyFetch(Expr $object, string|int $key): Expr\PropertyFetch
+    {
+        $key = (string) $key;
+
+        if (preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/', $key)) {
+            return new Expr\PropertyFetch($object, $key);
+        }
+
+        return new Expr\PropertyFetch($object, new Scalar\String_($key));
     }
 
     public function getDependencies(): array
@@ -94,6 +107,6 @@ final readonly class ArrayShapeTransformer implements \Stringable, TransformerIn
             $fields[] = \sprintf('%s: %s', $key, $transformerName);
         }
 
-        return \sprintf('ArrayShapeTransformer{%s}', implode(', ', $fields));
+        return \sprintf('%sShapeTransformer{%s}', $this->targetIsObject ? 'Object' : 'Array', implode(', ', $fields));
     }
 }

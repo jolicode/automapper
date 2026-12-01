@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support API Platform 5 alongside API Platform 4
 - Resolve templates inherited through `@extends`, `@implements` and `@use`, and PHPDoc types inherited from parent classes, with Symfony 8.2
 - Read and write properties through the accessors declared with the `#[WithAccessors]` attribute of Symfony 8.2
+- Map object shapes (`object{name: string, age?: int}`) to and from `\stdClass`, objects and arrays, with Symfony 8.1
 
 ### Fixed
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias

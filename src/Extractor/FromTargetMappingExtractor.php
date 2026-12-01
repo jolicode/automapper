@@ -108,6 +108,23 @@ final class FromTargetMappingExtractor extends MappingExtractor
             );
         }
 
+        // An object shape is read from an array, or from an object, given the source
+        if ($type instanceof Type\ObjectShapeType) {
+            $transformedShape = [];
+            foreach ($type->getShape() as $key => $field) {
+                $transformedShape[$key] = [
+                    'type' => $this->transformTargetType($source, $field['type']) ?? Type::mixed(),
+                    'optional' => $field['optional'] ?? false,
+                ];
+            }
+
+            if ($source === 'array' || $source === 'json') {
+                return Type::arrayShape($transformedShape);
+            }
+
+            return new Type\ObjectShapeType($transformedShape);
+        }
+
         if ($type instanceof Type\CollectionType) {
             $keyType = $this->transformTargetType($source, $type->getCollectionKeyType());
             $valueType = $this->transformTargetType($source, $type->getCollectionValueType());

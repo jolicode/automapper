@@ -11,7 +11,7 @@ use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
- * Create a transformer to handle array shape types (array{key: type, ...}).
+ * Create a transformer to handle array shape types (array{key: type, ...}) and object shape types (object{key: type, ...}).
  *
  * Applies per-key sub-transformers instead of a uniform loop.
  *
@@ -30,14 +30,18 @@ final class ArrayShapeTransformerFactory implements TransformerFactoryInterface,
             return null;
         }
 
-        if (!$targetType instanceof Type\ArrayShapeType || [] === $targetType->getShape()) {
+        if (!$targetType instanceof Type\ArrayShapeType && !$targetType instanceof Type\ObjectShapeType) {
+            return null;
+        }
+
+        if ([] === $targetType->getShape()) {
             return null;
         }
 
         $fieldTransformers = [];
         $sourceIsUntyped = isset($mapperMetadata->source) && $mapperMetadata->isSourceArrayLike();
 
-        $sourceShape = $sourceType instanceof Type\ArrayShapeType ? $sourceType->getShape() : [];
+        $sourceShape = $sourceType instanceof Type\ArrayShapeType || $sourceType instanceof Type\ObjectShapeType ? $sourceType->getShape() : [];
 
         foreach ($targetType->getShape() as $key => $field) {
             $fieldTargetType = $field['type'];
@@ -60,11 +64,31 @@ final class ArrayShapeTransformerFactory implements TransformerFactoryInterface,
 
             $fieldTransformers[$key] = [
                 'transformer' => $fieldTransformer,
-                'optional' => $field['optional'],
+                'optional' => $field['optional'] ?? false,
             ];
         }
 
-        return new ArrayShapeTransformer($fieldTransformers);
+        return new ArrayShapeTransformer(
+            $fieldTransformers,
+            sourceIsObject: $this->isObject($sourceType),
+            targetIsObject: $targetType instanceof Type\ObjectShapeType,
+        );
+    }
+
+    /**
+     * Whether the shape fields are read as properties of an object, instead of keys of an array.
+     */
+    private function isObject(Type $type): bool
+    {
+        if ($type instanceof Type\ObjectShapeType) {
+            return true;
+        }
+
+        if ($type instanceof Type\ArrayShapeType) {
+            return false;
+        }
+
+        return $type->isIdentifiedBy(TypeIdentifier::OBJECT) && !$type->isIdentifiedBy(TypeIdentifier::ARRAY, TypeIdentifier::MIXED);
     }
 
     /**
