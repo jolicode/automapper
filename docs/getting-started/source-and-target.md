@@ -74,3 +74,27 @@ assert($source !== $target);
 > [!NOTE]
 > Also in this case it will do a deep clone of the `source` object, even sub-objects will be cloned and not referenced.
 
+
+### Reading and writing properties
+
+Properties are read and written through public properties, or through getters (`get`, `is`, `has`, `can`), setters (`set`), 
+adders and removers (`add` / `remove`) following the usual naming conventions.
+
+With `symfony/property-info` 8.2 or later, you can declare custom accessor names with the `#[WithAccessors]` attribute,
+AutoMapper will then use them to read and write the property:
+
+```php
+use Symfony\Component\PropertyInfo\Attribute\WithAccessors;
+
+class User
+{
+    #[WithAccessors(getter: 'fetchName', setter: 'assignName')]
+    private string $name;
+
+    /** @var list<string> */
+    #[WithAccessors(getter: 'listTags', adder: 'tag', remover: 'untag')]
+    private array $tags = [];
+
+    // ...
+}
+```

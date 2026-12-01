@@ -1,0 +1,6 @@
+AutoMapper\Tests\AutoMapperTest\WithAccessors\UserDto {
+  +name: "John"
+  +tags: [
+    "admin"
+  ]
+}

@@ -1,0 +1,12 @@
+AutoMapper\Tests\AutoMapperTest\WithAccessors\User {
+  -name: "Jane"
+  -tags: [
+    "admin"
+    "editor"
+  ]
+  +calls: [
+    "assignName"
+    "tag"
+    "tag"
+  ]
+}
