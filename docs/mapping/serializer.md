@@ -140,3 +140,33 @@ class Cat extends Pet
 
 $autoMapper->map(new Cat(type: 'kitten'), 'array'); // ['type' => 'kitten'] with the option enabled
 ```
+
+Since Symfony 8.2, a child class can add itself to the discriminator map of its parent with the
+`#[DiscriminatorMapType]` attribute, and the `mapping` argument of `#[DiscriminatorMap]` becomes optional.
+
+```php
+use Symfony\Component\Serializer\Attribute\DiscriminatorMap;
+use Symfony\Component\Serializer\Attribute\DiscriminatorMapType;
+
+#[DiscriminatorMap(typeProperty: 'type')]
+abstract class Pet
+{
+}
+
+#[DiscriminatorMapType('cat', Pet::class)]
+class Cat extends Pet
+{
+}
+```
+
+The bundle supports it out of the box, through the serializer metadata. When using the AutoMapper without the bundle,
+the child classes cannot be discovered: pass a class metadata factory whose loader knows them.
+
+```php
+use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
+use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
+
+$autoMapper = AutoMapper::create(classMetadataFactory: new ClassMetadataFactory(new AttributeLoader(discriminatorMapTypes: [
+    Pet::class => ['cat' => Cat::class],
+])));
+```

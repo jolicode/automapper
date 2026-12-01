@@ -47,6 +47,7 @@ use AutoMapper\Tests\Fixtures\Post;
 use AutoMapper\Tests\Fixtures\SourceForConstructorWithDefaultValues;
 use AutoMapper\Tests\Fixtures\Uninitialized;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\SkippedTest;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
@@ -1327,6 +1328,8 @@ class AutoMapperTest extends AutoMapperTestCase
     {
         try {
             $targets = require $mapFile;
+        } catch (SkippedTest $e) {
+            throw $e;
         } catch (\Throwable $e) {
             throw new \LogicException(\sprintf('Unable to load map file "%s".', $mapFile), 0, $e);
         }
