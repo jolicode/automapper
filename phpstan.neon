@@ -41,3 +41,9 @@ parameters:
             identifier: function.alreadyNarrowedType
             count: 1
             path: src/Generator/PropertyConditionsGenerator.php
+
+        # Symfony\Component\TypeInfo\Type is generic since Symfony 8.2, but not on the older supported versions
+        -
+            message: '#generic class Symfony\\Component\\TypeInfo\\Type (but )?does not specify its types#'
+            identifier: missingType.generics
+            reportUnmatched: false
