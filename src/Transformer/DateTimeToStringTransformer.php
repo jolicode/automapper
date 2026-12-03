@@ -31,9 +31,16 @@ final class DateTimeToStringTransformer implements TransformerInterface, CheckTy
         /*
          * Format the date time object to a string.
          *
-         * $input->format($context[MapperContext::DATETIME_FORMAT] ?? \DateTimeInterface::RFC3339);
+         * (isset($context[MapperContext::DATETIME_TIMEZONE]) ? MapperContext::withTimezone($input, $context) : $input)
+         *     ->format($context[MapperContext::DATETIME_FORMAT] ?? \DateTimeInterface::RFC3339);
          */
-        return [new Expr\MethodCall($input, 'format', [
+        $dateTime = new Expr\Ternary(
+            new Expr\Isset_([new Expr\ArrayDimFetch(new Expr\Variable('context'), new Scalar\String_(MapperContext::DATETIME_TIMEZONE))]),
+            new Expr\StaticCall(new FullyQualified(MapperContext::class), 'withTimezone', [new Arg($input), new Arg(new Expr\Variable('context'))]),
+            $input,
+        );
+
+        return [new Expr\MethodCall($dateTime, 'format', [
             new Arg(
                 new Expr\BinaryOp\Coalesce(
                     new Expr\ArrayDimFetch(new Expr\Variable('context'), new Scalar\String_(MapperContext::DATETIME_FORMAT)),

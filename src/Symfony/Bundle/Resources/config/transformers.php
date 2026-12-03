@@ -9,6 +9,7 @@ use AutoMapper\Transformer\ArrayTransformerFactory;
 use AutoMapper\Transformer\BuiltinTransformerFactory;
 use AutoMapper\Transformer\ChainTransformerFactory;
 use AutoMapper\Transformer\CopyTransformerFactory;
+use AutoMapper\Transformer\DateIntervalTransformerFactory;
 use AutoMapper\Transformer\DateTimeTransformerFactory;
 use AutoMapper\Transformer\DoctrineCollectionTransformerFactory;
 use AutoMapper\Transformer\EnumTransformerFactory;
@@ -46,6 +47,9 @@ return static function (ContainerConfigurator $container) {
             ->tag('automapper.transformer_factory', ['priority' => -1000])
 
         ->set(NumberTransformerFactory::class)
+            ->tag('automapper.transformer_factory', ['priority' => -1000])
+
+        ->set(DateIntervalTransformerFactory::class)
             ->tag('automapper.transformer_factory', ['priority' => -1000])
 
         ->set(DoctrineCollectionTransformerFactory::class)

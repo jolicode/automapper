@@ -38,7 +38,7 @@ final readonly class StringToDateTimeTransformer implements TransformerInterface
          * \DateTimeImmutable::createFromFormat(
          *      $context[MapperContext::DATETIME_FORMAT] ?? \DateTimeInterface::RFC3339,
          *      $input,
-         *      MapperContext::getForcedTimezone($context)
+         *      MapperContext::getForcedTimezone($context) ?? MapperContext::getTimezone($context)
          * );
          * ```
          */
@@ -51,7 +51,10 @@ final readonly class StringToDateTimeTransformer implements TransformerInterface
             ),
             new Arg($input),
             new Arg(
-                new Expr\StaticCall(new Name(MapperContext::class), 'getForcedTimezone', [new Arg(new Expr\Variable('context'))])
+                new Expr\BinaryOp\Coalesce(
+                    new Expr\StaticCall(new Name(MapperContext::class), 'getForcedTimezone', [new Arg(new Expr\Variable('context'))]),
+                    new Expr\StaticCall(new Name(MapperContext::class), 'getTimezone', [new Arg(new Expr\Variable('context'))]),
+                )
             ),
         ]), []];
     }

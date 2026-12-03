@@ -266,6 +266,27 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         );
     }
 
+    public function testItUsesSerializerTimezoneBasedOnSerializerContext(): void
+    {
+        self::assertSame(
+            ['dateTime' => '2021-01-01T13:00:00+01:00'],
+            $this->normalizer->normalize(
+                new ObjectWithDateTime(new \DateTimeImmutable('2021-01-01 12:00:00', new \DateTimeZone('UTC'))),
+                'json',
+                [DateTimeNormalizer::TIMEZONE_KEY => 'Europe/Paris']
+            )
+        );
+
+        $object = $this->normalizer->denormalize(
+            ['dateTime' => '2021-01-01 12:00:00'],
+            ObjectWithDateTime::class,
+            null,
+            [DateTimeNormalizer::FORMAT_KEY => 'Y-m-d H:i:s', DateTimeNormalizer::TIMEZONE_KEY => new \DateTimeZone('Europe/Paris')]
+        );
+
+        self::assertSame('2021-01-01 12:00:00 Europe/Paris', $object->dateTime->format('Y-m-d H:i:s e'));
+    }
+
     protected function getNormalizerForAttributes(): NormalizerInterface
     {
         return $this->normalizer;

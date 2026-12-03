@@ -31,6 +31,9 @@ use AutoMapper\Exception\InvalidArgumentException;
  *   "allow_readonly_target_to_populate"?: bool,
  *   "datetime_format"?: string,
  *   "datetime_force_timezone"?: string,
+ *   "datetime_timezone"?: string|\DateTimeZone,
+ *   "dateinterval_format"?: string,
+ *   "uid_format"?: string,
  *   "map_to_accessor_parameter"?: array<string, string>,
  *   "normalizer_format"?: string,
  *   "initialize_lazy_object"?: bool,
@@ -56,6 +59,18 @@ class MapperContext
     public const string ALLOW_READONLY_TARGET_TO_POPULATE = 'allow_readonly_target_to_populate';
     public const string DATETIME_FORMAT = 'datetime_format';
     public const string DATETIME_FORCE_TIMEZONE = 'datetime_force_timezone';
+
+    /**
+     * The timezone of the dates, like the `datetime_timezone` option of the Symfony serializer: written
+     * dates are converted to it, read dates without timezone information are created in it.
+     */
+    public const string DATETIME_TIMEZONE = 'datetime_timezone';
+    public const string DATEINTERVAL_FORMAT = 'dateinterval_format';
+
+    /**
+     * The representation of the written Symfony Uids: "canonical" (default), "rfc4122", "base32" or "base58".
+     */
+    public const string UID_FORMAT = 'uid_format';
     public const string MAP_TO_ACCESSOR_PARAMETER = 'map_to_accessor_parameter';
     public const string NORMALIZER_FORMAT = 'normalizer_format';
     public const string INITIALIZE_LAZY_OBJECT = 'initialize_lazy_object';
@@ -352,6 +367,40 @@ class MapperContext
         } catch (\Exception $e) {
             throw new InvalidArgumentException("Invalid timezone \"$timezone\" passed to automapper context.", previous: $e);
         }
+    }
+
+    /**
+     * @param MapperContextArray $context
+     */
+    public static function getTimezone(array $context): ?\DateTimeZone
+    {
+        $timezone = $context[self::DATETIME_TIMEZONE] ?? null;
+
+        if (null === $timezone || $timezone instanceof \DateTimeZone) {
+            return $timezone;
+        }
+
+        try {
+            return new \DateTimeZone($timezone);
+        } catch (\Exception $e) {
+            throw new InvalidArgumentException("Invalid timezone \"$timezone\" passed to automapper context.", previous: $e);
+        }
+    }
+
+    /**
+     * Convert the date time to the timezone of the context, if any, without modifying the given instance.
+     *
+     * @param MapperContextArray $context
+     */
+    public static function withTimezone(\DateTimeInterface $dateTime, array $context): \DateTimeInterface
+    {
+        $timezone = self::getTimezone($context);
+
+        if (null === $timezone) {
+            return $dateTime;
+        }
+
+        return \DateTimeImmutable::createFromInterface($dateTime)->setTimezone($timezone);
     }
 
     /**
