@@ -201,7 +201,6 @@ final class MetadataFactory
             $this->eventDispatcher->dispatch($propertyEvent);
 
             $propertyEvents[$propertyEvent->target->property] = $propertyEvent;
-            $this->addVariants($propertyEvents, $propertyEvent);
         }
 
         foreach ($extractor->getProperties($mapperMetadata->target, withConstructorParameters: true, arrayLike: $mapperMetadata->isTargetArrayLike()) as $property) {
@@ -214,7 +213,6 @@ final class MetadataFactory
             $this->eventDispatcher->dispatch($propertyEvent);
 
             $propertyEvents[$propertyEvent->target->property] = $propertyEvent;
-            $this->addVariants($propertyEvents, $propertyEvent);
         }
 
         foreach ($mapperEvent->properties as $propertyEvent) {
@@ -224,20 +222,24 @@ final class MetadataFactory
                 if ($propertyEventExisting->source->property === $propertyEvent->source->property && $propertyEventExisting->isFromDefaultExtractor && !$propertyEventExisting->ignored) {
                     $propertyEventExisting->ignored = true;
                     $propertyEventExisting->ignoreReason = 'Default property is ignored because a custom property is defined.';
+
+                    foreach ($propertyEventExisting->variants as $variant) {
+                        $variant->ignored = true;
+                        $variant->ignoreReason = $propertyEventExisting->ignoreReason;
+                    }
                 }
             }
 
             $key = $propertyEvent->target->property;
 
             // several ObjectMapper properties can write the same target property, they are all mapped in their order
-            if ($propertyEvent->isFromObjectMapper && isset($propertyEvents[$key]) && $propertyEvents[$key]->isFromObjectMapper) {
-                for ($index = 1; isset($propertyEvents[$key]); ++$index) {
+            if ($propertyEvent->isFromObjectMapper) {
+                for ($index = 1; isset($propertyEvents[$key]) && $propertyEvents[$key]->isFromObjectMapper; ++$index) {
                     $key = $propertyEvent->target->property . '#' . $index;
                 }
             }
 
             $propertyEvents[$key] = $propertyEvent;
-            $this->addVariants($propertyEvents, $propertyEvent);
         }
 
         // Sort transformations by property name, to ensure consistent order, and easier debugging
@@ -248,6 +250,13 @@ final class MetadataFactory
             ...array_filter($propertyEvents, static fn (PropertyMetadataEvent $event): bool => $event->transformer instanceof MergeIntoTargetTransformer),
             ...array_filter($propertyEvents, static fn (PropertyMetadataEvent $event): bool => !$event->transformer instanceof MergeIntoTargetTransformer),
         ];
+
+        // Variants are mapped right after their property, only if it has not been replaced by another one: they are kept
+        // out of the keyed list until now, so that no other property can replace them, their conditions exclude each other
+        $propertyEvents = array_merge(...array_map(
+            static fn (PropertyMetadataEvent $propertyEvent): array => [$propertyEvent, ...$propertyEvent->variants],
+            array_values($propertyEvents),
+        ));
 
         $propertiesMapping = [];
         $mapperCheckGroups = $mapperEvent->checkGroups ?? $this->configuration->groupChecking;
@@ -367,24 +376,6 @@ final class MetadataFactory
             $mapperEvent->sourceDiscriminator,
             $mapperEvent->targetDiscriminator,
         );
-    }
-
-    /**
-     * Variants write the same property as the event they come from, they get their own key so that they are all mapped.
-     *
-     * @param array<string, PropertyMetadataEvent> $propertyEvents
-     */
-    private function addVariants(array &$propertyEvents, PropertyMetadataEvent $propertyEvent): void
-    {
-        foreach ($propertyEvent->variants as $variant) {
-            $key = $variant->target->property;
-
-            for ($index = 1; isset($propertyEvents[$key]); ++$index) {
-                $key = $variant->target->property . '#' . $index;
-            }
-
-            $propertyEvents[$key] = $variant;
-        }
     }
 
     /**

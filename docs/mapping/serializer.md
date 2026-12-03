@@ -96,13 +96,24 @@ class User
 }
 ```
 
+>! [!NOTE]
+> When mapping from an array, a `null` value at the end of the path is handled as a missing value. A path element
+> containing a dot (`[first.name]`) is split into several nested keys.
+
 [More information on the SerializedPath attribute](https://symfony.com/doc/current/serializer.html)
 
 ### Serialized names and paths per group
 
 With `symfony/serializer` 8.2 or later, the `#[SerializedName]` and `#[SerializedPath]` attributes can be repeated and
-bound to some groups. As with the Serializer, the name or path used depends on the groups of the context: the first one
-bound to one of these groups, in declaration order, otherwise the one not bound to any group.
+bound to some groups. As with the Serializer, the name or path used depends on the groups of the context, in this order:
+
+1. the first serialized path bound to one of these groups, in declaration order;
+2. the serialized path not bound to any group, which wins over any serialized name;
+3. the first serialized name bound to one of these groups, in declaration order;
+4. the serialized name not bound to any group, or the name given by the name converter.
+
+A serialized name and a serialized path bound to the same group are rejected with a `LogicException` when the mapper is
+generated.
 
 ```php
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -123,6 +134,11 @@ $autoMapper->map($book, 'array', [MapperContext::GROUPS => ['admin']]);  // ['me
 
 When mapping from an array, only the name or path selected by the groups is read: if it is missing, the property is
 not mapped, even if the array contains another name of this property.
+
+>! [!WARNING]
+> Serialized paths, and serialized names bound to groups, are not applied when reading or writing JSON streams with the
+> [JsonStreamer integration](../bundle/json-streamer.md): the property keeps its name, or the serialized name not bound to
+> any group.
 
 ### Normalizer Bridge
 

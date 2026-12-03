@@ -174,7 +174,7 @@ class ServiceInstantiationTest extends WebTestCase
             $article->slug = 'hello';
 
             self::assertSame(['meta' => ['title' => 'Hello'], 'slug' => 'hello'], $autoMapper->map($article, 'array', [MapperContext::GROUPS => ['public']]));
-            self::assertSame(['admin_slug' => 'hello', 'meta' => ['title' => 'Hello']], $autoMapper->map($article, 'array', [MapperContext::GROUPS => ['admin']]));
+            self::assertSame(['meta' => ['title' => 'Hello'], 'admin_slug' => 'hello'], $autoMapper->map($article, 'array', [MapperContext::GROUPS => ['admin']]));
         }
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AutoMapper\EventListener\Symfony;
 
 use AutoMapper\Event\PropertyMetadataEvent;
+use AutoMapper\Exception\LogicException;
 use Symfony\Component\PropertyAccess\PropertyPath;
 use Symfony\Component\Serializer\Mapping\AttributeMetadataInterface;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
@@ -15,10 +16,16 @@ use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
  * The serialized name not bound to any group is already handled by the metadata aware name converter. A serialized path
  * is mapped as a nested property of the array (`[address][city]` is mapped to `address.city`).
  *
- * As the Serializer, the name or path used depends on the groups of the context: the first serialized path bound to one
- * of these groups, in declaration order, or the one not bound to any group; otherwise the first serialized name bound to
- * one of these groups, or the one not bound to any group. Each of them is mapped as a variant of the property, with
- * conditions on the context groups making only one of them apply.
+ * As the Serializer, the name or path used depends on the groups of the context, in this order:
+ *  - the first serialized path bound to one of these groups, in declaration order;
+ *  - the serialized path not bound to any group, which wins over any serialized name;
+ *  - the first serialized name bound to one of these groups, in declaration order;
+ *  - the serialized name not bound to any group, or the name given by the name converter.
+ *
+ * Each of them is mapped as a variant of the property, with conditions on the context groups making only one of them
+ * apply. A serialized name and a serialized path bound to the same group are rejected, as the Serializer does.
+ *
+ * Serialized paths and names bound to groups are not applied when reading or writing JSON streams.
  *
  * @internal
  */
@@ -36,6 +43,11 @@ final readonly class SerializedNameListener
         }
 
         $mapperMetadata = $event->mapperMetadata;
+
+        // JSON streams are read and written key by key, nested paths cannot be applied there
+        if ($mapperMetadata->isJsonSource() || $mapperMetadata->isJsonTarget()) {
+            return;
+        }
 
         if ($mapperMetadata->isSourceArrayLike() && !$mapperMetadata->isTargetArrayLike()) {
             $class = $mapperMetadata->target;
@@ -61,6 +73,10 @@ final readonly class SerializedNameListener
 
         $paths = $this->getSerializedPaths($attributeMetadata);
         $names = $this->getSerializedNames($attributeMetadata);
+
+        if ($conflictingGroups = array_intersect_key($names, $paths)) {
+            throw new LogicException(\sprintf('Found SerializedName and SerializedPath attributes on property "%s" of class "%s" for the groups "%s".', $property, $class, implode('", "', array_keys($conflictingGroups))));
+        }
 
         if (isset($paths['*'])) {
             $event->{$arraySide}->property = $this->toPropertyName($paths['*']);

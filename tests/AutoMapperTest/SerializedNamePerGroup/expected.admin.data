@@ -1,6 +1,6 @@
 [
-  "admin_title" => "Dune"
   "author" => "Frank Herbert"
+  "admin_title" => "Dune"
   "meta" => [
     "isbn" => "978-0441013593"
   ]
