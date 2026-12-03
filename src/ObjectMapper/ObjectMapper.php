@@ -102,9 +102,9 @@ final class ObjectMapper implements ObjectMapperInterface
         }
 
         if (null !== $this->parentContext) {
-            // the target to populate of the parent mapping is not the one of this mapping
+            // the target to populate and the parent objects of the parent mapping are not the ones of this mapping, which maps a root object
             $context = $this->parentContext;
-            unset($context[MapperContext::TARGET_TO_POPULATE]);
+            unset($context[MapperContext::TARGET_TO_POPULATE], $context[MapperContext::OBJECT_MAPPER_PARENT]);
         } else {
             $context = [
                 MapperContext::SKIP_UNINITIALIZED_VALUES => true,

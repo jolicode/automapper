@@ -23,6 +23,8 @@ use AutoMapper\Tests\ObjectMapper\Fixtures\B;
 use AutoMapper\Tests\ObjectMapper\Fixtures\C;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ChildSource as ClassTransformValueChildSource;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ChildTarget as ClassTransformValueChildTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\CollectionSource as ClassTransformValueCollectionSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\CollectionTarget as ClassTransformValueCollectionTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ParentSource as ClassTransformValueParentSource;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ParentTarget as ClassTransformValueParentTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ValueTypeTransform;
@@ -802,6 +804,27 @@ final class ObjectMapperTest extends AutoMapperTestCase
         $this->assertSame(ClassTransformValueChildSource::class, $target->child->valueType);
         $this->assertSame(ClassTransformValueParentSource::class, $target->child->sourceType);
         $this->assertSame(ClassTransformValueParentTarget::class, $target->child->targetType);
+    }
+
+    public function testCollectionItemClassTransformReceivesANewTarget(): void
+    {
+        if (!is_a(MapCollection::class, ObjectMapperAwareInterface::class, true)) {
+            $this->markTestSkipped('MapCollection is object mapper aware since symfony/object-mapper 8.1.');
+        }
+
+        $mapper = $this->createObjectMapper(objectMapperNestedTransformReceivesSource: true);
+        $source = new ClassTransformValueCollectionSource();
+        $source->child = new ClassTransformValueChildSource();
+        $source->children = [new ClassTransformValueChildSource()];
+
+        $target = $mapper->map($source);
+
+        $this->assertInstanceOf(ClassTransformValueCollectionTarget::class, $target);
+        $this->assertSame(ClassTransformValueCollectionSource::class, $target->child->sourceType);
+        // MapCollection maps each item as a root object, like Symfony
+        $this->assertSame(ClassTransformValueChildTarget::class, $target->children[0]->valueType);
+        $this->assertSame(ClassTransformValueChildSource::class, $target->children[0]->sourceType);
+        $this->assertSame('null', $target->children[0]->targetType);
     }
 
     public function testRootClassTransformReceivesANewTarget(): void
