@@ -17,6 +17,7 @@ use AutoMapper\Exception\InvalidArgumentException;
  * @phpstan-type MapperContextArray array{
  *   "groups"?: string[]|null,
  *   "ignored_groups"?: string[]|null,
+ *   "enable_default_groups"?: bool,
  *   "allowed_attributes"?: string[]|array<string, string[]>|null,
  *   "ignored_attributes"?: string[]|array<string, string[]>|null,
  *   "circular_reference_limit"?: int|null,
@@ -50,6 +51,11 @@ class MapperContext
      * Exclude the properties belonging to any of these groups, whichever groups are allowed.
      */
     public const string IGNORED_GROUPS = 'ignored_groups';
+
+    /**
+     * Put the properties without explicit groups in the `Default` and class short name groups.
+     */
+    public const string ENABLE_DEFAULT_GROUPS = 'enable_default_groups';
     public const string ALLOWED_ATTRIBUTES = 'allowed_attributes';
     public const string IGNORED_ATTRIBUTES = 'ignored_attributes';
     public const string CIRCULAR_REFERENCE_LIMIT = 'circular_reference_limit';
@@ -109,6 +115,13 @@ class MapperContext
     public function setGroups(?array $groups): self
     {
         $this->context[self::GROUPS] = $groups;
+
+        return $this;
+    }
+
+    public function setEnableDefaultGroups(bool $enableDefaultGroups): self
+    {
+        $this->context[self::ENABLE_DEFAULT_GROUPS] = $enableDefaultGroups;
 
         return $this;
     }

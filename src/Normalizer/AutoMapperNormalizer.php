@@ -30,6 +30,7 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
     private const array SERIALIZER_CONTEXT_MAPPING = [
         AbstractNormalizer::GROUPS => MapperContext::GROUPS,
         'ignored_groups' => MapperContext::IGNORED_GROUPS, // AbstractNormalizer::IGNORED_GROUPS, Symfony >= 8.2
+        'enable_default_groups' => MapperContext::ENABLE_DEFAULT_GROUPS, // AbstractNormalizer::ENABLE_DEFAULT_GROUPS, Symfony >= 8.2
         AbstractNormalizer::ATTRIBUTES => MapperContext::ALLOWED_ATTRIBUTES,
         AbstractNormalizer::IGNORED_ATTRIBUTES => MapperContext::IGNORED_ATTRIBUTES,
         AbstractNormalizer::OBJECT_TO_POPULATE => MapperContext::TARGET_TO_POPULATE,
