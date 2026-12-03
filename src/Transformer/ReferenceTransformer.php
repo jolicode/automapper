@@ -14,7 +14,7 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar;
 
-final readonly class ReferenceTransformer implements TransformerInterface
+final readonly class ReferenceTransformer implements TransformerInterface, ReentrantTransformerInterface
 {
     public function __construct(
         private Reference $reference,
@@ -58,5 +58,10 @@ final readonly class ReferenceTransformer implements TransformerInterface
                 new Arg(new Expr\Variable('context')),
             ]), [],
         ];
+    }
+
+    public function isReentrant(): bool
+    {
+        return $this->objectMapperTransformer;
     }
 }

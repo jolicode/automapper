@@ -526,7 +526,7 @@ final readonly class MapMethodStatementsGenerator
      */
     private function handleDependencies(GeneratorMetadata $metadata): array
     {
-        if (!$metadata->getDependencies()) {
+        if (!$metadata->getDependencies() && !$metadata->canHaveCircularReference()) {
             return [
                 new Stmt\Expression(
                     new Expr\Assign(

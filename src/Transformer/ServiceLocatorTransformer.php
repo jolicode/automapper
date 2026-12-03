@@ -17,7 +17,7 @@ use PhpParser\Node\Scalar;
  *
  * @internal
  */
-final class ServiceLocatorTransformer implements TransformerInterface
+final class ServiceLocatorTransformer implements TransformerInterface, ReentrantTransformerInterface
 {
     public function __construct(
         private string $serviceId,
@@ -41,5 +41,10 @@ final class ServiceLocatorTransformer implements TransformerInterface
             ]),
             [],
         ];
+    }
+
+    public function isReentrant(): bool
+    {
+        return true;
     }
 }

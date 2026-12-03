@@ -24,6 +24,11 @@ final class TransformCaller
         $objectMapper = $context[MapperContext::OBJECT_MAPPER] ?? null;
 
         if ($transform instanceof ObjectMapperAwareInterface && $objectMapper instanceof ObjectMapperInterface) {
+            // the transform continues the current mapping, with its already mapped objects
+            if ($objectMapper instanceof ObjectMapper) {
+                $objectMapper = $objectMapper->withParentContext($context);
+            }
+
             $transform = $transform->withObjectMapper($objectMapper);
         }
 

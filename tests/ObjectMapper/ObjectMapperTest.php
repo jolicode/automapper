@@ -60,6 +60,9 @@ use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\AwareClassTransform
 use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\AwareTransform;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\CollectionTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\CollectionWithTargetClass;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\Cycle\Item as CycleItem;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\Cycle\Root as CycleRoot;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\Cycle\RootTarget as CycleRootTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\Item as ObjectMapperAwareItem;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\ItemTarget as ObjectMapperAwareItemTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ObjectMapperAware\NestedProvidedSource;
@@ -656,6 +659,24 @@ final class ObjectMapperTest extends AutoMapperTestCase
         $this->assertInstanceOf(NestedProvidedTarget::class, $target);
         $this->assertSame(ObjectMapper::class, $target->provided->mapper);
         $this->assertSame('foo', $target->provided->name);
+    }
+
+    public function testObjectMapperAwareTransformKeepsTheAlreadyMappedObjects(): void
+    {
+        if (!is_a(MapCollection::class, ObjectMapperAwareInterface::class, true)) {
+            $this->markTestSkipped('MapCollection is object mapper aware since symfony/object-mapper 8.1.');
+        }
+
+        $root = new CycleRoot();
+        $root->items = [new CycleItem($root, 'a'), new CycleItem($root, 'b')];
+
+        $target = $this->createObjectMapper()->map($root);
+
+        $this->assertInstanceOf(CycleRootTarget::class, $target);
+        $this->assertCount(2, $target->items);
+        $this->assertSame('a', $target->items[0]->name);
+        $this->assertSame($target, $target->items[0]->parent);
+        $this->assertSame($target, $target->items[1]->parent);
     }
 
     public function testTransformCollectionWithTargetClass(): void
