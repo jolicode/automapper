@@ -7,6 +7,7 @@ namespace AutoMapper\Metadata;
 use AutoMapper\ConstructorStrategy;
 use AutoMapper\Generator\VariableRegistry;
 use AutoMapper\Transformer\PropertyTransformer\PropertyTransformerInterface;
+use AutoMapper\Transformer\ReentrantTransformerInterface;
 
 /**
  * @internal
@@ -48,9 +49,24 @@ final class GeneratorMetadata
 
     public function canHaveCircularReference(): bool
     {
+        if ('array' === $this->mapperMetadata->source) {
+            return false;
+        }
+
+        // an ObjectMapper transform can map again objects of the graph with the current context
+        if ($this->provider?->isFromObjectMapper) {
+            return true;
+        }
+
+        foreach ($this->propertiesMetadata as $propertyMetadata) {
+            if ($propertyMetadata->transformer instanceof ReentrantTransformerInterface && $propertyMetadata->transformer->isReentrant()) {
+                return true;
+            }
+        }
+
         $checked = [];
 
-        return 'array' !== $this->mapperMetadata->source && $this->checkCircularMapperConfiguration($this, $checked);
+        return $this->checkCircularMapperConfiguration($this, $checked);
     }
 
     public function isTargetUserDefined(): bool

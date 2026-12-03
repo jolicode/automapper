@@ -15,10 +15,20 @@ use Symfony\Component\ObjectMapper\Metadata\ObjectMapperMetadataFactoryInterface
 use Symfony\Component\ObjectMapper\Metadata\ReflectionObjectMapperMetadataFactory;
 use Symfony\Component\ObjectMapper\ObjectMapperInterface;
 
-final readonly class ObjectMapper implements ObjectMapperInterface
+/**
+ * @phpstan-import-type MapperContextArray from MapperContext
+ */
+final class ObjectMapper implements ObjectMapperInterface
 {
-    private AutoMapperInterface $autoMapper;
-    private ObjectMapperMetadataFactoryInterface $metadataFactory;
+    private readonly AutoMapperInterface $autoMapper;
+    private readonly ObjectMapperMetadataFactoryInterface $metadataFactory;
+
+    /**
+     * The context of the mapping calling this object mapper again, from a transform.
+     *
+     * @var array<string, mixed>|null
+     */
+    private ?array $parentContext = null;
 
     /**
      * @param ObjectMapperMetadataFactoryInterface|null $metadataFactory Resolves the target when none is given to map(),
@@ -28,11 +38,27 @@ final readonly class ObjectMapper implements ObjectMapperInterface
      */
     public function __construct(
         ?AutoMapperInterface $autoMapper = null,
-        private ?ContainerInterface $serviceLocator = null,
+        private readonly ?ContainerInterface $serviceLocator = null,
         ?ObjectMapperMetadataFactoryInterface $metadataFactory = null,
     ) {
         $this->autoMapper = $autoMapper ?? AutoMapper::create();
         $this->metadataFactory = $metadataFactory ?? new ReflectionObjectMapperMetadataFactory();
+    }
+
+    /**
+     * Returns an object mapper continuing the mapping of the given context, like Symfony shares its already mapped objects
+     * between the calls made from a transform: a circular reference then reuses the object already mapped.
+     *
+     * @internal
+     *
+     * @param array<string, mixed> $context
+     */
+    public function withParentContext(array $context): self
+    {
+        $objectMapper = clone $this;
+        $objectMapper->parentContext = $context;
+
+        return $objectMapper;
     }
 
     public function map(object $source, object|string|null $target = null): object
@@ -75,10 +101,20 @@ final readonly class ObjectMapper implements ObjectMapperInterface
             throw new MappingException(\sprintf('Mapping target class "%s" does not exist for source "%s".', $target, get_debug_type($source)));
         }
 
-        return $this->autoMapper->map($source, $target, [
-            MapperContext::SKIP_UNINITIALIZED_VALUES => true,
-            MapperContext::INITIALIZE_LAZY_OBJECT => true,
-        ]);
+        if (null !== $this->parentContext) {
+            // the target to populate of the parent mapping is not the one of this mapping
+            $context = $this->parentContext;
+            unset($context[MapperContext::TARGET_TO_POPULATE]);
+        } else {
+            $context = [
+                MapperContext::SKIP_UNINITIALIZED_VALUES => true,
+                MapperContext::INITIALIZE_LAZY_OBJECT => true,
+                MapperContext::OBJECT_MAPPER => $this,
+            ];
+        }
+
+        /** @var MapperContextArray $context */
+        return $this->autoMapper->map($source, $target, $context);
     }
 
     /**
@@ -90,7 +126,7 @@ final readonly class ObjectMapper implements ObjectMapperInterface
             return \call_user_func($fn, $value);
         }
 
-        return $fn($value, $source, $target);
+        return TransformCaller::call($fn, $value, $source, $target, [MapperContext::OBJECT_MAPPER => $this]);
     }
 
     /**
