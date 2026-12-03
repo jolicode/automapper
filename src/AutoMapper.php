@@ -26,6 +26,7 @@ use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\Store\FlockStore;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
+use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 
@@ -135,6 +136,7 @@ class AutoMapper implements AutoMapperInterface, AutoMapperRegistryInterface
      * @param ProviderInterface[]                                $providers
      * @param iterable<string|int, PropertyTransformerInterface> $propertyTransformers
      * @param iterable<string|int, object>                       $extraMapperServices
+     * @param ClassMetadataFactoryInterface|null                 $classMetadataFactory Serializer metadata to use, instead of the one built from the attributes
      *
      * @return self
      */
@@ -148,23 +150,16 @@ class AutoMapper implements AutoMapperInterface, AutoMapperRegistryInterface
         iterable $providers = [],
         ?ObjectManager $objectManager = null,
         iterable $extraMapperServices = [],
+        ?ClassMetadataFactoryInterface $classMetadataFactory = null,
     ): AutoMapperInterface {
-        if (class_exists(AttributeLoader::class)) {
-            $loaderClass = new AttributeLoader();
-        } else {
-            $loaderClass = null;
-        }
-
         $expressionLanguage = new ExpressionLanguage();
 
         if (null !== $expressionLanguageProvider) {
             $expressionLanguage->registerProvider($expressionLanguageProvider);
         }
 
-        $classMetadataFactory = null;
-
-        if (class_exists(ClassMetadataFactory::class) && $loaderClass !== null) {
-            $classMetadataFactory = new ClassMetadataFactory($loaderClass);
+        if (null === $classMetadataFactory && class_exists(ClassMetadataFactory::class) && class_exists(AttributeLoader::class)) {
+            $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
         }
 
         $providers = iterator_to_array($providers);

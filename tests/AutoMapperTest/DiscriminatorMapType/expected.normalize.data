@@ -1,0 +1,22 @@
+[
+  "pets" => [
+    [
+      "name" => "Tom"
+      "type" => "cat"
+    ]
+    [
+      "name" => "Tom"
+      "type" => "dog"
+    ]
+  ]
+  "vehicles" => [
+    [
+      "kind" => "car"
+      "wheels" => 4
+    ]
+    [
+      "kind" => "bike"
+      "wheels" => 2
+    ]
+  ]
+]

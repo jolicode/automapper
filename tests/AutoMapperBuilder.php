@@ -12,6 +12,7 @@ use Doctrine\Persistence\ObjectManager;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 
 /**
  * @author Baptiste Leduc <baptiste.leduc@gmail.com>
@@ -31,6 +32,7 @@ class AutoMapperBuilder
         ?ObjectManager $objectManager = null,
         array $extraServices = [],
         bool $discriminatorTypeFromObject = false,
+        ?ClassMetadataFactoryInterface $classMetadataFactory = null,
     ): AutoMapper {
         $skipCacheRemove = $_SERVER['SKIP_CACHE_REMOVE'] ?? false;
 
@@ -57,6 +59,7 @@ class AutoMapperBuilder
             providers: $providers,
             objectManager: $objectManager,
             extraMapperServices: $extraServices,
+            classMetadataFactory: $classMetadataFactory,
         );
     }
 }

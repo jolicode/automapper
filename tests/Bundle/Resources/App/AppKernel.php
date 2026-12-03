@@ -7,6 +7,7 @@ namespace AutoMapper\Tests\Bundle\Resources\App;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Kernel;
+use Symfony\Component\Serializer\Attribute\DiscriminatorMapType;
 
 class AppKernel extends Kernel
 {
@@ -23,6 +24,10 @@ class AppKernel extends Kernel
     protected function buildContainer(): ContainerBuilder
     {
         $containerBuilder = parent::buildContainer();
+
+        if (class_exists(DiscriminatorMapType::class)) {
+            $this->getContainerLoader($containerBuilder)->load(__DIR__ . '/../config/discriminator-map-type.yaml');
+        }
 
         if ($this->additionalConfigFile) {
             $this->getContainerLoader($containerBuilder)->load($this->additionalConfigFile);

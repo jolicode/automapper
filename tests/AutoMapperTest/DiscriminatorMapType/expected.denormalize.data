@@ -1,0 +1,18 @@
+AutoMapper\Tests\AutoMapperTest\DiscriminatorMapType\Owner {
+  +pets: [
+    AutoMapper\Tests\AutoMapperTest\DiscriminatorMapType\Dog {
+      +name: "Rex"
+    }
+    AutoMapper\Tests\AutoMapperTest\DiscriminatorMapType\Cat {
+      +name: "Felix"
+    }
+  ]
+  +vehicles: [
+    AutoMapper\Tests\AutoMapperTest\DiscriminatorMapType\Bike {
+      +wheels: 3
+    }
+    AutoMapper\Tests\AutoMapperTest\DiscriminatorMapType\Car {
+      +wheels: 6
+    }
+  ]
+}
