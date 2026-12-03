@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AutoMapper\Transformer;
 
-use AutoMapper\AttributeReference\AttributeInstance;
 use AutoMapper\AttributeReference\Reference;
 use AutoMapper\Generator\UniqueVariableScope;
 use AutoMapper\Metadata\PropertyMetadata;
@@ -24,28 +23,20 @@ final readonly class ReferenceTransformer implements TransformerInterface, Reent
 
     public function transform(Expr $input, Expr $target, PropertyMetadata $propertyMapping, UniqueVariableScope $uniqueVariableScope, Expr $source, ?Expr $existingValue = null): array
     {
-        $reflectionReferenceExpr = $this->reference->getReferenceExpression();
-
-        /** AttributeInstance::get($attributeClassName, $index, $reference) */
-        $attributeExpr = new Expr\StaticCall(
-            new Name\FullyQualified(AttributeInstance::class),
-            'get',
-            [
-                new Arg(new Scalar\String_($this->reference->attributeClassName)),
-                new Arg($reflectionReferenceExpr),
-                new Arg(new Scalar\Int_($this->reference->attributeIndex)),
-            ]
-        );
+        $attributeExpr = $this->reference->getAttributeExpression();
 
         if ($this->objectMapperTransformer) {
-            /** TransformCaller::call(AttributeInstance::get(...)->transform, $value, $source, null, $context) */
+            /** TransformCaller::call(AttributeInstance::get(...)->transform, AttributeInstance::get(...), $value, $source, $result, $context, 'sourceProperty', 'targetProperty') */
             return [
                 new Expr\StaticCall(new Name\FullyQualified(TransformCaller::class), 'call', [
                     new Arg(new Expr\PropertyFetch($attributeExpr, 'transform')),
+                    new Arg($attributeExpr),
                     new Arg($input),
                     new Arg($source),
-                    new Arg(new Expr\ConstFetch(new Name('null'))),
+                    new Arg(new Expr\Variable('result')),
                     new Arg(new Expr\Variable('context')),
+                    new Arg(new Scalar\String_($propertyMapping->source->property)),
+                    new Arg(new Scalar\String_($propertyMapping->target->property)),
                 ]), [],
             ];
         }

@@ -48,6 +48,14 @@ use AutoMapper\Tests\ObjectMapper\Fixtures\InstanceCallback\B as InstanceCallbac
 use AutoMapper\Tests\ObjectMapper\Fixtures\InstanceCallbackWithArguments\A as InstanceCallbackWithArgumentsA;
 use AutoMapper\Tests\ObjectMapper\Fixtures\InstanceCallbackWithArguments\B as InstanceCallbackWithArgumentsB;
 use AutoMapper\Tests\ObjectMapper\Fixtures\LazyFoo;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MappingAwareTransform\MappingAwareClassTransform;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MappingAwareTransform\MappingAwareTransform;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MappingAwareTransform\ProvidedSource as MappingAwareProvidedSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MappingAwareTransform\ProvidedTarget as MappingAwareProvidedTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MappingAwareTransform\Source as MappingAwareSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MappingAwareTransform\Target as MappingAwareTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MappingAwareTransform\TargetSideSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MappingAwareTransform\TargetSideTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\MapTargetToSource\A as MapTargetToSourceA;
 use AutoMapper\Tests\ObjectMapper\Fixtures\MapTargetToSource\B as MapTargetToSourceB;
 use AutoMapper\Tests\ObjectMapper\Fixtures\MultipleTargetProperty\A as MultipleTargetPropertyA;
@@ -110,6 +118,7 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\ObjectMapper\Exception\MappingException;
 use Symfony\Component\ObjectMapper\Exception\MappingTransformException;
 use Symfony\Component\ObjectMapper\Exception\NoSuchPropertyException;
+use Symfony\Component\ObjectMapper\MappingAwareTransformCallableInterface;
 use Symfony\Component\ObjectMapper\Metadata\Mapping;
 use Symfony\Component\ObjectMapper\Metadata\ObjectMapperMetadataFactoryInterface;
 use Symfony\Component\ObjectMapper\Metadata\ReflectionObjectMapperMetadataFactory;
@@ -695,6 +704,36 @@ final class ObjectMapperTest extends AutoMapperTestCase
         $this->assertInstanceOf(PlainItemTarget::class, $target->items[0]);
         $this->assertSame('a', $target->items[0]->name);
         $this->assertSame('b', $target->items[1]->name);
+    }
+
+    public function testMappingAwareTransformsReceiveTheMappingAndTheTarget(): void
+    {
+        if (!interface_exists(MappingAwareTransformCallableInterface::class)) {
+            $this->markTestSkipped('MappingAwareTransformCallableInterface requires symfony/object-mapper 8.2 or higher.');
+        }
+
+        $mapper = new ObjectMapper(autoMapper: AutoMapperBuilder::buildAutoMapper(extraServices: [
+            new MappingAwareTransform(),
+            new MappingAwareClassTransform(),
+        ]));
+        $source = new MappingAwareSource();
+        $source->provided = new MappingAwareProvidedSource();
+
+        $target = $mapper->map($source);
+
+        $this->assertInstanceOf(MappingAwareTarget::class, $target);
+        $this->assertSame('foo inline->inline on ' . MappingAwareTarget::class, $target->inline);
+        $this->assertSame('bar service->renamed on ' . MappingAwareTarget::class, $target->renamed);
+        $this->assertSame(MappingAwareProvidedTarget::class, $target->provided->mappingTarget);
+
+        $target = $mapper->map(new MappingAwareProvidedSource());
+
+        $this->assertInstanceOf(MappingAwareProvidedTarget::class, $target);
+        $this->assertSame(MappingAwareProvidedTarget::class, $target->mappingTarget);
+
+        $target = $mapper->map(new TargetSideSource(), TargetSideTarget::class);
+
+        $this->assertSame('baz fromTarget->declaredOnTarget on ' . TargetSideTarget::class, $target->declaredOnTarget);
     }
 
     #[RequiresPhp('>=8.4.0')]
