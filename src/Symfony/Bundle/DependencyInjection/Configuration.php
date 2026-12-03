@@ -33,6 +33,7 @@ readonly class Configuration implements ConfigurationInterface
                 ->booleanNode('auto_register')->defaultTrue()->end()
                 ->booleanNode('map_private_properties')->defaultFalse()->end()
                 ->booleanNode('allow_readonly_target_to_populate')->defaultFalse()->end()
+                ->booleanNode('discriminator_type_from_object')->defaultNull()->end()
                 ->arrayNode('normalizer')
                     ->children()
                         ->booleanNode('enabled')->defaultFalse()->end()

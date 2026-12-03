@@ -40,7 +40,7 @@ class RegistryAwareTest extends AutoMapperTestCase
     {
         // Fixtures\User is registered, Fixtures\Address is not. The registration is symmetric with
         // the mappers actually used: `json` -> class when reading, class -> `json` when writing.
-        $registry = new MetadataRegistry(new Configuration());
+        $registry = new MetadataRegistry(new Configuration(discriminatorTypeFromObject: false));
         $registry->register('json', Fixtures\User::class);
         $registry->register(Fixtures\User::class, 'json');
 

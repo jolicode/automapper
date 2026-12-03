@@ -30,6 +30,7 @@ class AutoMapperBuilder
         EventDispatcherInterface $eventDispatcher = new EventDispatcher(),
         ?ObjectManager $objectManager = null,
         array $extraServices = [],
+        bool $discriminatorTypeFromObject = false,
     ): AutoMapper {
         $skipCacheRemove = $_SERVER['SKIP_CACHE_REMOVE'] ?? false;
 
@@ -44,6 +45,7 @@ class AutoMapperBuilder
             dateTimeFormat: $dateTimeFormat,
             mapPrivateProperties: $mapPrivatePropertiesAndMethod,
             allowReadOnlyTargetToPopulate: $allowReadOnlyTargetToPopulate,
+            discriminatorTypeFromObject: $discriminatorTypeFromObject,
         );
 
         return AutoMapper::create(

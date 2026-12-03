@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add an `ignored_groups` context option, also mapped from the serializer `AbstractNormalizer::IGNORED_GROUPS`, to exclude the properties belonging to the given groups
 - Add an `enable_default_groups` context option, also mapped from the serializer `AbstractNormalizer::ENABLE_DEFAULT_GROUPS`, to put the properties without groups in the `Default` and class short name groups
 - Read the discriminator type from the object when several types of a `#[DiscriminatorMap]` map to its class
+- Add a `discriminatorTypeFromObject` configuration option (`discriminator_type_from_object` in the bundle) to read the
+  discriminator type from the object when several types of a `#[DiscriminatorMap]` map to its class
+
+### Deprecated
+- Not setting the `discriminatorTypeFromObject` configuration option (`discriminator_type_from_object` in the bundle) is deprecated, it will default to `true` in 11.0
 
 ### Fixed
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias

@@ -19,9 +19,15 @@ use function AutoMapper\PhpParser\create_scalar_int;
  * Writes the discriminator type of an object whose class is mapped by several types.
  *
  * The type carried by the object is used when it is one of the types of its class, otherwise the default type is used.
+ * Like the Symfony Serializer, the discriminator property is read by reflection, whatever its visibility.
  *
  * ```php
- * $value = $input instanceof \BackedEnum ? $input->value : $input;
+ * try {
+ *     $value = (new \ReflectionProperty($source, 'type'))->getValue($source);
+ * } catch (\ReflectionException|\Error) {
+ *     $value = null;
+ * }
+ * $value = $value instanceof \BackedEnum ? $value->value : $value;
  * (\is_string($value) || \is_int($value)) && \in_array((string) $value, ['type_a', 'type_b'], true) ? (string) $value : 'type_a'
  * ```
  *
@@ -33,6 +39,7 @@ final readonly class DiscriminatorTypeTransformer implements TransformerInterfac
      * @param list<string> $types
      */
     public function __construct(
+        private string $property,
         private array $types,
         private string|int $defaultType,
     ) {
@@ -43,10 +50,29 @@ final readonly class DiscriminatorTypeTransformer implements TransformerInterfac
         $value = new Expr\Variable($uniqueVariableScope->getUniqueName('discriminatorType'));
 
         $statements = [
+            new Stmt\TryCatch(
+                [
+                    new Stmt\Expression(new Expr\Assign($value, new Expr\MethodCall(
+                        new Expr\New_(new Name\FullyQualified(\ReflectionProperty::class), [
+                            new Arg($source),
+                            new Arg(new Scalar\String_($this->property)),
+                        ]),
+                        'getValue',
+                        [new Arg($source)],
+                    ))),
+                ],
+                [
+                    new Stmt\Catch_(
+                        [new Name\FullyQualified(\ReflectionException::class), new Name\FullyQualified(\Error::class)],
+                        null,
+                        [new Stmt\Expression(new Expr\Assign($value, new Expr\ConstFetch(new Name('null'))))],
+                    ),
+                ],
+            ),
             new Stmt\Expression(new Expr\Assign($value, new Expr\Ternary(
-                new Expr\Instanceof_($input, new Name\FullyQualified(\BackedEnum::class)),
-                new Expr\PropertyFetch($input, 'value'),
-                $input,
+                new Expr\Instanceof_($value, new Name\FullyQualified(\BackedEnum::class)),
+                new Expr\PropertyFetch($value, 'value'),
+                $value,
             ))),
         ];
 

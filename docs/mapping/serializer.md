@@ -115,8 +115,10 @@ abstract class Pet
 }
 ```
 
-When several types map to the same class, the type is read from the discriminator property of the object when it
-is one of these types, otherwise the first one is used.
+When several types map to the same class, the first one is written by default. Enable the `discriminatorTypeFromObject`
+configuration option (`discriminator_type_from_object` in the bundle) to read the type from the discriminator property
+of the object, like the Symfony Serializer does since 8.2: the property is read by reflection, whatever its visibility,
+and the first type is still used when the value is not one of the types of the class.
 
 ```php
 #[DiscriminatorMap(typeProperty: 'type', mapping: [
@@ -136,5 +138,5 @@ class Cat extends Pet
     }
 }
 
-$autoMapper->map(new Cat(type: 'kitten'), 'array'); // ['type' => 'kitten']
+$autoMapper->map(new Cat(type: 'kitten'), 'array'); // ['type' => 'kitten'] with the option enabled
 ```

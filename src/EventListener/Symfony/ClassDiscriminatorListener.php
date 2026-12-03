@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AutoMapper\EventListener\Symfony;
 
+use AutoMapper\Configuration;
 use AutoMapper\Event\GenerateMapperEvent;
 use AutoMapper\Event\PropertyMetadataEvent;
 use AutoMapper\Event\SourcePropertyMetadata;
@@ -21,6 +22,7 @@ final readonly class ClassDiscriminatorListener
 {
     public function __construct(
         private ClassDiscriminatorResolverInterface $classDiscriminator,
+        private Configuration $configuration,
     ) {
     }
 
@@ -55,7 +57,7 @@ final readonly class ClassDiscriminatorListener
                 transformer: match (true) {
                     null === $sourceType => null,
                     // Several types map to the source class, the type carried by the object picks one of them
-                    \count($sourceTypes) > 1 => new DiscriminatorTypeTransformer(array_map(strval(...), $sourceTypes), $sourceType),
+                    \count($sourceTypes) > 1 && $this->configuration->discriminatorTypeFromObject => new DiscriminatorTypeTransformer($property, array_map(strval(...), $sourceTypes), $sourceType),
                     default => new FixedValueTransformer($sourceType),
                 },
             );

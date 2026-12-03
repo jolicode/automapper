@@ -23,11 +23,6 @@ class Cat extends Pet
         private string $type = 'cat',
     ) {
     }
-
-    public function getType(): string
-    {
-        return $this->type;
-    }
 }
 
 class Dog extends Pet
@@ -41,7 +36,7 @@ class Owner
 }
 
 return (static function () {
-    $autoMapper = AutoMapperBuilder::buildAutoMapper();
+    $autoMapper = AutoMapperBuilder::buildAutoMapper(discriminatorTypeFromObject: true);
 
     yield 'kitten' => $autoMapper->map(new Cat('kitten'), 'array');
 
@@ -55,4 +50,8 @@ return (static function () {
     yield 'through-parent' => $autoMapper->map($owner, 'array');
 
     yield 'denormalize' => $autoMapper->map(['pets' => [['type' => 'kitten', 'name' => 'Felix'], ['type' => 'dog', 'name' => 'Rex']]], Owner::class);
+
+    $autoMapper = AutoMapperBuilder::buildAutoMapper(classPrefix: 'DiscriminatorTypeFromObjectDisabled_', discriminatorTypeFromObject: false);
+
+    yield 'disabled' => $autoMapper->map(new Cat('kitten'), 'array');
 })();

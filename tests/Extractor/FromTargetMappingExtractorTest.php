@@ -45,7 +45,7 @@ class FromTargetMappingExtractorTest extends AutoMapperTestCase
         );
 
         $this->fromTargetMappingExtractor = new FromTargetMappingExtractor(
-            new Configuration(),
+            new Configuration(discriminatorTypeFromObject: false),
             $propertyInfoExtractor,
             $reflectionExtractor,
             $reflectionExtractor,

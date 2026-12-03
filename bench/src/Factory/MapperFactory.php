@@ -57,7 +57,7 @@ final class MapperFactory
     public static function autoMapper(): AutoMapperInterface
     {
         return self::$autoMappers['default'] ??= AutoMapper::create(
-            new Configuration(classPrefix: 'BenchDefault_'),
+            new Configuration(classPrefix: 'BenchDefault_', discriminatorTypeFromObject: false),
             cacheDirectory: self::cacheDir('default'),
         );
     }
@@ -69,7 +69,7 @@ final class MapperFactory
     public static function autoMapperEval(): AutoMapperInterface
     {
         return self::$autoMappers['eval'] ??= AutoMapper::create(
-            new Configuration(classPrefix: 'BenchEval_'),
+            new Configuration(classPrefix: 'BenchEval_', discriminatorTypeFromObject: false),
         );
     }
 
@@ -82,6 +82,7 @@ final class MapperFactory
             new Configuration(
                 classPrefix: 'BenchNoCtor_',
                 constructorStrategy: ConstructorStrategy::NEVER,
+                discriminatorTypeFromObject: false,
             ),
             cacheDirectory: self::cacheDir('no_constructor'),
         );
@@ -98,6 +99,7 @@ final class MapperFactory
                 classPrefix: 'BenchNoAttr_',
                 attributeChecking: false,
                 mapPrivateProperties: false,
+                discriminatorTypeFromObject: false,
             ),
             cacheDirectory: self::cacheDir('no_attribute'),
         );
@@ -115,6 +117,7 @@ final class MapperFactory
                 attributeChecking: false,
                 mapPrivateProperties: false,
                 groupChecking: false,
+                discriminatorTypeFromObject: false,
             ),
             cacheDirectory: self::cacheDir('no_checking'),
         );
