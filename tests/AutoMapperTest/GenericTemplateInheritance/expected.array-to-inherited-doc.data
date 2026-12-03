@@ -1,0 +1,5 @@
+AutoMapper\Tests\AutoMapperTest\GenericTemplateInheritance\ShapeWithInheritedDoc {
+  +main: AutoMapper\Tests\AutoMapperTest\GenericTemplateInheritance\Circle {
+    +radius: 5.5
+  }
+}

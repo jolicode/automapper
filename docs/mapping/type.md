@@ -32,3 +32,30 @@ class EntityDto
 
 In this example we consider, that the source property is always an `int`, so AutoMapper will never consider 
 the `float` type during the mapping.
+
+## Generic types
+
+Property types are read from PHPDoc (`@var`, `@param`, `@return`), including templates. With `symfony/type-info` and 
+`symfony/property-info` 8.2 or later, a template declared in a parent class, an interface or a trait is resolved with the type 
+given by the `@extends`, `@implements` or `@use` tag, and PHPDoc types are inherited from parent classes:
+
+```php
+/**
+ * @template T of object
+ */
+class Box
+{
+    /** @var T */
+    public $item;
+}
+
+/**
+ * @extends Box<Circle>
+ */
+class CircleBox extends Box
+{
+}
+
+// $circleBox->item is a Circle
+$circleBox = $autoMapper->map(['item' => ['radius' => 1.5]], CircleBox::class);
+```
