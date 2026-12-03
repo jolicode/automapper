@@ -51,6 +51,7 @@ return static function (ContainerConfigurator $container) {
             ->tag('automapper.transformer_factory', ['priority' => -1001])
 
         ->set(ArrayShapeTransformerFactory::class)
+            ->args([service('automapper.property_info.source_type_extractor')])
             ->tag('automapper.transformer_factory', ['priority' => -1002])
 
         ->set(ArrayTransformerFactory::class)

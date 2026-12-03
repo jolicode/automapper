@@ -1,0 +1,10 @@
+AutoMapper\Tests\AutoMapperTest\ObjectShape\Dto {
+  +profile: {
+    +"address": AutoMapper\Tests\AutoMapperTest\ObjectShape\Address {
+      +city: "Douai"
+    }
+    +"age": 44
+    +"name": "Jim"
+    +"nickname": "J"
+  }
+}

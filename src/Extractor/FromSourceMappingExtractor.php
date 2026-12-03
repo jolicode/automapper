@@ -91,6 +91,23 @@ final class FromSourceMappingExtractor extends MappingExtractor
             return new Type\IntersectionType(...$types);
         }
 
+        // An object shape is written to an array, or to a \stdClass, given the target
+        if ($type instanceof Type\ObjectShapeType) {
+            $transformedShape = [];
+            foreach ($type->getShape() as $key => $field) {
+                $transformedShape[$key] = [
+                    'type' => $this->transformSourceType($target, $field['type']) ?? Type::mixed(),
+                    'optional' => $field['optional'] ?? false,
+                ];
+            }
+
+            if (\in_array($target, ['array', 'json'], true)) {
+                return Type::arrayShape($transformedShape);
+            }
+
+            return new Type\ObjectShapeType($transformedShape);
+        }
+
         if ($type instanceof Type\CollectionType) {
             $keyType = $this->transformSourceType($target, $type->getCollectionKeyType());
             $valueType = $this->transformSourceType($target, $type->getCollectionValueType());

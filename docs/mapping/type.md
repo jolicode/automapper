@@ -59,3 +59,23 @@ class CircleBox extends Box
 // $circleBox->item is a Circle
 $circleBox = $autoMapper->map(['item' => ['radius' => 1.5]], CircleBox::class);
 ```
+
+## Array and object shapes
+
+Array shapes (`array{name: string, age?: int}`) are mapped key by key, each value being transformed to the type declared
+for its key. With `symfony/type-info` 8.1 or later, object shapes (`object{name: string, age?: int}`) are mapped the
+same way to a `\stdClass`, and can be read from an object, a `\stdClass` or an array:
+
+```php
+class User
+{
+    /** @var object{name: string, age: int, address?: Address} */
+    public object $profile;
+}
+
+// $user->profile is a \stdClass, with `age` cast to int and `address` mapped to an Address
+$user = $autoMapper->map(['profile' => ['name' => 'Jane', 'age' => '30', 'address' => ['city' => 'Lille']]], User::class);
+```
+
+Optional keys are only mapped when they exist in the source. When reading from an object, only its public and initialized
+properties are read.

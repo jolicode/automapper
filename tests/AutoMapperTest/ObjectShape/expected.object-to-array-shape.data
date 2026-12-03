@@ -1,0 +1,9 @@
+AutoMapper\Tests\AutoMapperTest\ObjectShape\ArrayShapeDto {
+  +profile: [
+    "address" => [
+      "city" => "Lille"
+    ]
+    "age" => 30
+    "name" => "John"
+  ]
+}

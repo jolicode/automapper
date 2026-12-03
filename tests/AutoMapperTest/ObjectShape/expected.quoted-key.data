@@ -1,0 +1,5 @@
+AutoMapper\Tests\AutoMapperTest\ObjectShape\QuotedKeyDto {
+  +location: {
+    +"zip-code": 59000
+  }
+}
