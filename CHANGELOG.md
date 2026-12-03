@@ -59,6 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Deprecated
 - Not setting the `objectMapperNestedTransformReceivesSource` configuration option is deprecated, it defaults to `false`
   and will default to `true` in 11.0
+- Merge into the target the nested objects mapped by the object mapper to the same class (Symfony 8.1), and
+  merge the objects that repeated `#[Map]` attributes map to the same property (Symfony 8.2)
 
 ### Fixed
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias

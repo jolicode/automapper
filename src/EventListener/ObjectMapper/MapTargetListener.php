@@ -57,6 +57,7 @@ final readonly class MapTargetListener extends MapListener
                     new SourcePropertyMetadata($attribute->source ?? $property->getName()),
                     new TargetPropertyMetadata($property->getName()),
                     transformer: $this->getTransformerFromMapAttribute($event->mapperMetadata->targetReflectionClass->getName(), $attribute, $reference, false),
+                    isFromObjectMapper: true,
                 );
 
                 if (false === $attribute->if) {

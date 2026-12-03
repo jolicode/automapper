@@ -65,6 +65,21 @@ use AutoMapper\Tests\ObjectMapper\Fixtures\MappingAwareTransform\TargetSideSourc
 use AutoMapper\Tests\ObjectMapper\Fixtures\MappingAwareTransform\TargetSideTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\MapTargetToSource\A as MapTargetToSourceA;
 use AutoMapper\Tests\ObjectMapper\Fixtures\MapTargetToSource\B as MapTargetToSourceB;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeNested\AddressSource as MergeNestedAddressSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeNested\ClashAddress as MergeNestedClashAddress;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeNested\ClashSource as MergeNestedClashSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeNested\ClashTarget as MergeNestedClashTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeNested\CtorAddress as MergeNestedCtorAddress;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeNested\CtorSource as MergeNestedCtorSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeNested\CtorTarget as MergeNestedCtorTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeNested\UserSource as MergeNestedUserSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeNested\UserTarget as MergeNestedUserTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeRepeatedMap\Contact as MergeRepeatedMapContact;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeRepeatedMap\Identity as MergeRepeatedMapIdentity;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeRepeatedMap\PromotedSource as MergeRepeatedMapPromotedSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeRepeatedMap\PromotedTarget as MergeRepeatedMapPromotedTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeRepeatedMap\Source as MergeRepeatedMapSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\MergeRepeatedMap\Target as MergeRepeatedMapTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\MultipleTargetProperty\A as MultipleTargetPropertyA;
 use AutoMapper\Tests\ObjectMapper\Fixtures\MultipleTargetProperty\B as MultipleTargetPropertyB;
 use AutoMapper\Tests\ObjectMapper\Fixtures\MultipleTargetProperty\C as MultipleTargetPropertyC;
@@ -741,6 +756,82 @@ final class ObjectMapperTest extends AutoMapperTestCase
         $target = $mapper->map(new TargetSideSource(), TargetSideTarget::class);
 
         $this->assertSame('baz fromTarget->declaredOnTarget on ' . TargetSideTarget::class, $target->declaredOnTarget);
+    }
+
+    public function testMergeNestedPropertiesTargetingTheSameClass(): void
+    {
+        $source = new MergeNestedUserSource();
+        $source->name = 'John';
+        $source->address = new MergeNestedAddressSource();
+        $source->address->city = 'Lille';
+
+        $target = $this->createObjectMapper()->map($source);
+
+        $this->assertInstanceOf(MergeNestedUserTarget::class, $target);
+        $this->assertSame('John', $target->name);
+        $this->assertSame('Lille', $target->city);
+    }
+
+    public function testRootValuesWinOverMergedNestedValues(): void
+    {
+        $source = new MergeNestedClashSource();
+        $source->city = 'Lille';
+        $source->location = new MergeNestedClashAddress();
+        $source->location->city = 'Paris';
+        $source->location->zipCode = '59000';
+
+        $target = $this->createObjectMapper()->map($source);
+
+        $this->assertInstanceOf(MergeNestedClashTarget::class, $target);
+        $this->assertSame('Lille', $target->city);
+        $this->assertSame('59000', $target->zipCode);
+    }
+
+    public function testConstructorValuesWinOverMergedNestedValues(): void
+    {
+        $source = new MergeNestedCtorSource();
+        $source->name = 'John';
+        $source->address = new MergeNestedCtorAddress();
+        $source->address->city = 'Lille';
+        $source->address->zipCode = '59000';
+
+        $target = $this->createObjectMapper()->map($source);
+
+        $this->assertInstanceOf(MergeNestedCtorTarget::class, $target);
+        $this->assertSame('John', $target->name);
+        // like Symfony, the constructor runs after the merge, with its default value
+        $this->assertSame('default', $target->city);
+        $this->assertSame('59000', $target->zipCode);
+    }
+
+    public function testMergeObjectsMappedToTheSameConstructorArgument(): void
+    {
+        $source = new MergeRepeatedMapPromotedSource();
+        $source->identity = new MergeRepeatedMapIdentity();
+        $source->identity->name = 'John';
+        $source->contact = new MergeRepeatedMapContact();
+        $source->contact->email = 'john@example.com';
+
+        $target = $this->createObjectMapper()->map($source);
+
+        $this->assertInstanceOf(MergeRepeatedMapPromotedTarget::class, $target);
+        $this->assertSame('John', $target->profile->name);
+        $this->assertSame('john@example.com', $target->profile->email);
+    }
+
+    public function testMergeObjectsMappedToTheSameProperty(): void
+    {
+        $source = new MergeRepeatedMapSource();
+        $source->identity = new MergeRepeatedMapIdentity();
+        $source->identity->name = 'John';
+        $source->contact = new MergeRepeatedMapContact();
+        $source->contact->email = 'john@example.com';
+
+        $target = $this->createObjectMapper()->map($source);
+
+        $this->assertInstanceOf(MergeRepeatedMapTarget::class, $target);
+        $this->assertSame('John', $target->profile->name);
+        $this->assertSame('john@example.com', $target->profile->email);
     }
 
     #[RequiresPhp('>=8.4.0')]

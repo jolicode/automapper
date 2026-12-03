@@ -35,3 +35,17 @@ $objectMapper = new ObjectMapper(
     ]),
 );
 ```
+
+## Merging objects
+
+Like the Symfony Object Mapper, the AutoMapper merges into the same target:
+
+* the nested object of a property without `#[Map]` attribute, when its class is mapped to the same target class and the
+  target has no property with this name: the values of the source itself, and the ones given to the target constructor,
+  win over the merged ones;
+* the objects that several `#[Map]` attributes map to the same target property.
+
+There are some known differences with the Symfony Object Mapper:
+
+* the objects are not merged when the `#[Map]` attribute of the nested class has an `if` condition or a `transform`;
+* the nested objects to merge are detected from the declared type of the properties, not from their value at runtime.
