@@ -52,6 +52,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (Symfony 8.1 reverse class map) in the bundle
 - Pass the `#[Map]` attribute being applied to the ObjectMapper transforms implementing
   `MappingAwareTransformCallableInterface` (Symfony 8.2)
+- Add the `objectMapperNestedTransformReceivesSource` configuration option (bundle:
+  `object_mapper_nested_transform_receives_source`): the class-level ObjectMapper transform of a nested object receives
+  this object, the parent source and the parent target, like Symfony
+
+### Deprecated
+- Not setting the `objectMapperNestedTransformReceivesSource` configuration option is deprecated, it defaults to `false`
+  and will default to `true` in 11.0
 
 ### Fixed
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias
@@ -60,7 +67,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Inject the object mapper into the ObjectMapper transforms implementing `ObjectMapperAwareInterface`, so
   `MapCollection` maps its items with the AutoMapper
 - ObjectMapper property transforms now receive the target object instead of `null`, like Symfony
-- Give the nested object as value to the class-level ObjectMapper transform of this object, like Symfony does
 
 ## [10.3.0] - 2026-09-16
 

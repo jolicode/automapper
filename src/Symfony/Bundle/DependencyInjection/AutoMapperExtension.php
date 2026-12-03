@@ -56,6 +56,7 @@ use Symfony\Component\Uid\AbstractUid;
  *     serializer_attributes: bool,
  *     api_platform: bool,
  *     object_mapper: bool,
+ *     object_mapper_nested_transform_receives_source: bool|null,
  *     doctrine: bool,
  *     name_converter: string|null,
  *     loader: array{
@@ -100,6 +101,7 @@ class AutoMapperExtension extends Extension
             ->setArgument('$allowReadOnlyTargetToPopulate', $config['allow_readonly_target_to_populate'])
             ->setArgument('$discriminatorTypeFromObject', $config['discriminator_type_from_object'])
             ->setArgument('$unionTriesEachClass', $config['union_tries_each_class'])
+            ->setArgument('$objectMapperNestedTransformReceivesSource', $config['object_mapper_nested_transform_receives_source'])
             ->setArgument('$reloadStrategy', $reloadStrategy = FileReloadStrategy::from($config['loader']['reload_strategy'] ?? (
                 $container->getParameter('kernel.debug') ? FileReloadStrategy::ALWAYS->value : FileReloadStrategy::NEVER->value
             )))

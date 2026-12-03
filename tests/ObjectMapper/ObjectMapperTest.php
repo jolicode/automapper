@@ -22,6 +22,7 @@ use AutoMapper\Tests\ObjectMapper\Fixtures\A;
 use AutoMapper\Tests\ObjectMapper\Fixtures\B;
 use AutoMapper\Tests\ObjectMapper\Fixtures\C;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ChildSource as ClassTransformValueChildSource;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ChildTarget as ClassTransformValueChildTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ParentSource as ClassTransformValueParentSource;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ParentTarget as ClassTransformValueParentTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ClassTransformValue\ValueTypeTransform;
@@ -362,7 +363,7 @@ final class ObjectMapperTest extends AutoMapperTestCase
 
         $metadata = $this->createMock(ObjectMapperMetadataFactoryInterface::class);
         $metadata->expects($this->once())->method('create')->with($u)->willReturn([new Mapping(target: \stdClass::class, transform: static fn () => 'str')]);
-        $mapper = new ObjectMapper(metadataFactory: $metadata, autoMapper: AutoMapper::create(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false)));
+        $mapper = new ObjectMapper(metadataFactory: $metadata, autoMapper: AutoMapper::create(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false, objectMapperNestedTransformReceivesSource: false)));
         $mapper->map($u);
     }
 
@@ -376,7 +377,7 @@ final class ObjectMapperTest extends AutoMapperTestCase
 
         $metadata = $this->createMock(ObjectMapperMetadataFactoryInterface::class);
         $metadata->expects($this->once())->method('create')->with($u)->willReturn([new Mapping(target: ClassWithoutTarget::class, transform: static fn () => new \stdClass())]);
-        $mapper = new ObjectMapper(metadataFactory: $metadata, autoMapper: AutoMapper::create(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false)));
+        $mapper = new ObjectMapper(metadataFactory: $metadata, autoMapper: AutoMapper::create(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false, objectMapperNestedTransformReceivesSource: false)));
         $mapper->map($u);
     }
 
@@ -452,7 +453,7 @@ final class ObjectMapperTest extends AutoMapperTestCase
      */
     public static function objectMapperProvider(): iterable
     {
-        yield [new ObjectMapper(autoMapper: AutoMapper::create(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false)))];
+        yield [new ObjectMapper(autoMapper: AutoMapper::create(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false, objectMapperNestedTransformReceivesSource: false)))];
     }
 
     public function testMapInitializesLazyObject(): void
@@ -775,7 +776,7 @@ final class ObjectMapperTest extends AutoMapperTestCase
         $this->assertSame('test', $result->relation->name);
     }
 
-    public function testNestedClassTransformReceivesTheNestedSource(): void
+    public function testNestedClassTransformReceivesANewTarget(): void
     {
         $mapper = $this->createObjectMapper();
         $source = new ClassTransformValueParentSource();
@@ -784,7 +785,35 @@ final class ObjectMapperTest extends AutoMapperTestCase
         $target = $mapper->map($source);
 
         $this->assertInstanceOf(ClassTransformValueParentTarget::class, $target);
+        $this->assertSame(ClassTransformValueChildTarget::class, $target->child->valueType);
+        $this->assertSame(ClassTransformValueChildSource::class, $target->child->sourceType);
+        $this->assertSame('null', $target->child->targetType);
+    }
+
+    public function testNestedClassTransformReceivesTheNestedSourceAndItsParents(): void
+    {
+        $mapper = $this->createObjectMapper(objectMapperNestedTransformReceivesSource: true);
+        $source = new ClassTransformValueParentSource();
+        $source->child = new ClassTransformValueChildSource();
+
+        $target = $mapper->map($source);
+
+        $this->assertInstanceOf(ClassTransformValueParentTarget::class, $target);
         $this->assertSame(ClassTransformValueChildSource::class, $target->child->valueType);
+        $this->assertSame(ClassTransformValueParentSource::class, $target->child->sourceType);
+        $this->assertSame(ClassTransformValueParentTarget::class, $target->child->targetType);
+    }
+
+    public function testRootClassTransformReceivesANewTarget(): void
+    {
+        $mapper = $this->createObjectMapper(objectMapperNestedTransformReceivesSource: true);
+
+        $target = $mapper->map(new ClassTransformValueChildSource());
+
+        $this->assertInstanceOf(ClassTransformValueChildTarget::class, $target);
+        $this->assertSame(ClassTransformValueChildTarget::class, $target->valueType);
+        $this->assertSame(ClassTransformValueChildSource::class, $target->sourceType);
+        $this->assertSame('null', $target->targetType);
     }
 
     public function testMapEmbeddedProperties(): void
@@ -823,7 +852,7 @@ final class ObjectMapperTest extends AutoMapperTestCase
         $this->assertSame('bar', $out->b->var2);
     }
 
-    public function createObjectMapper(): ObjectMapperInterface
+    public function createObjectMapper(bool $objectMapperNestedTransformReceivesSource = false): ObjectMapperInterface
     {
         $metadataFactory = new ReflectionObjectMapperMetadataFactory();
         $this->service->load();
@@ -835,6 +864,6 @@ final class ObjectMapperTest extends AutoMapperTestCase
             new AwareTransform(),
             new AwareClassTransform(),
             new ValueTypeTransform(),
-        ]));
+        ], objectMapperNestedTransformReceivesSource: $objectMapperNestedTransformReceivesSource, classPrefix: $objectMapperNestedTransformReceivesSource ? 'NestedSourceMapper_' : 'Mapper_'));
     }
 }

@@ -22,6 +22,8 @@ use PhpParser\Node\Stmt;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\VarExporter\LazyObjectInterface;
 
+use function AutoMapper\PhpParser\create_expr_array_item;
+
 /**
  * @internal
  */
@@ -35,6 +37,7 @@ final readonly class MapMethodStatementsGenerator
         DiscriminatorStatementsGenerator $discriminatorStatementsGeneratorTarget,
         CachedReflectionStatementsGenerator $cachedReflectionStatementsGenerator,
         ExpressionLanguage $expressionLanguage,
+        private bool $objectMapperNestedTransformReceivesSource = false,
     ) {
         $propertyConditionGenerator = new PropertyConditionsGenerator($expressionLanguage);
 
@@ -114,9 +117,10 @@ final readonly class MapMethodStatementsGenerator
             $statements = [...$statements, ...$this->initializeTargetFromProvider($metadata)];
         }
 
+        $statements = [...$statements, ...$this->setObjectMapperParent($metadata)];
         $statements = [...$statements, ...$this->createObjectStatementsGenerator->generate($metadata, $variableRegistry, $callDoConstruct)];
 
-        $addedDependenciesStatements = $this->handleDependencies($metadata);
+        $addedDependenciesStatements = [...$this->handleDependencies($metadata), ...$this->setObjectMapperParent($metadata)];
 
         if (\count($duplicatedStatements) > 0 && \count($metadata->getPropertiesInConstructor())) {
             /**
@@ -425,25 +429,40 @@ final readonly class MapMethodStatementsGenerator
 
         if ($metadata->provider->isFromObjectMapper) {
             /*
-             * Replicate the symfony/object-mapper calling convention with 3 arguments: the value is the target object
-             * for a transform declared on the target class.
+             * Replicate the symfony/object-mapper calling convention with 3 arguments: the value is a new target object.
              *
-             * For a transform declared on the source class, the provider only runs when the mapper creates the target:
-             * the ObjectMapper applies the transform of the root object itself, so this is a nested object, and like
-             * the symfony/object-mapper, the value is the nested object (the parent source and target are not known here).
-             *
-             * transform($value, $value, null) or transform($result ?? (new \ReflectionClass($target))->newInstanceWithoutConstructor(), $value, null)
+             * transform($result ?? (new \ReflectionClass($target))->newInstanceWithoutConstructor(), $value, null)
              */
+            $newTarget = new Expr\BinaryOp\Coalesce($variableRegistry->getResult(), new Expr\MethodCall(
+                new Expr\New_(new Name\FullyQualified(\ReflectionClass::class), [
+                    new Arg(new Scalar\String_($metadata->mapperMetadata->target)),
+                ]),
+                'newInstanceWithoutConstructor'
+            ));
             $args = [
-                new Arg($metadata->provider->isFromObjectMapperSource ? $variableRegistry->getSourceInput() : new Expr\BinaryOp\Coalesce($variableRegistry->getResult(), new Expr\MethodCall(
-                    new Expr\New_(new Name\FullyQualified(\ReflectionClass::class), [
-                        new Arg(new Scalar\String_($metadata->mapperMetadata->target)),
-                    ]),
-                    'newInstanceWithoutConstructor'
-                ))),
+                new Arg($newTarget),
                 new Arg($variableRegistry->getSourceInput()),
                 new Arg(new Expr\ConstFetch(new Name('null'))),
             ];
+
+            if ($metadata->provider->isFromObjectMapperSource && $this->objectMapperNestedTransformReceivesSource) {
+                /*
+                 * Like symfony/object-mapper, the transform declared on the class of a nested object receives this object,
+                 * the parent source and the parent target, given by the parent mapper. A root object keeps a new target.
+                 *
+                 * transform(
+                 *     isset($context['object_mapper_parent']) ? $value : $newTarget,
+                 *     $context['object_mapper_parent'][0] ?? $value,
+                 *     $context['object_mapper_parent'][1] ?? null,
+                 * )
+                 */
+                $parent = new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::OBJECT_MAPPER_PARENT));
+                $args = [
+                    new Arg(new Expr\Ternary(new Expr\Isset_([$parent]), $variableRegistry->getSourceInput(), $newTarget)),
+                    new Arg(new Expr\BinaryOp\Coalesce(new Expr\ArrayDimFetch($parent, new Scalar\Int_(0)), $variableRegistry->getSourceInput())),
+                    new Arg(new Expr\BinaryOp\Coalesce(new Expr\ArrayDimFetch($parent, new Scalar\Int_(1)), new Expr\ConstFetch(new Name('null')))),
+                ];
+            }
         } else {
             $args = [
                 new Arg(new Scalar\String_($metadata->mapperMetadata->target)),
@@ -586,5 +605,46 @@ final readonly class MapMethodStatementsGenerator
         );
 
         return $addedDependenciesStatements;
+    }
+
+    /**
+     * Gives the source and the target to the nested objects whose class declares an ObjectMapper transform.
+     *
+     * ```php
+     * $context['object_mapper_parent'] = [$value, $result];
+     * ```
+     *
+     * @return Stmt[]
+     */
+    private function setObjectMapperParent(GeneratorMetadata $metadata): array
+    {
+        if (!$this->objectMapperNestedTransformReceivesSource) {
+            return [];
+        }
+
+        $hasNestedTransform = false;
+
+        foreach ($metadata->getDependencies() as $dependency) {
+            if ($dependency->metadata->provider?->isFromObjectMapperSource) {
+                $hasNestedTransform = true;
+                break;
+            }
+        }
+
+        if (!$hasNestedTransform) {
+            return [];
+        }
+
+        $variableRegistry = $metadata->variableRegistry;
+
+        return [
+            new Stmt\Expression(new Expr\Assign(
+                new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::OBJECT_MAPPER_PARENT)),
+                new Expr\Array_([
+                    create_expr_array_item($variableRegistry->getSourceInput()),
+                    create_expr_array_item(new Expr\BinaryOp\Coalesce($variableRegistry->getResult(), new Expr\ConstFetch(new Name('null')))),
+                ]),
+            )),
+        ];
     }
 }

@@ -57,6 +57,7 @@ final readonly class MapperGenerator
             new DiscriminatorStatementsGenerator($classDiscriminatorResolver, false),
             $cachedReflectionStatementsGenerator,
             $expressionLanguage,
+            (bool) $configuration->objectMapperNestedTransformReceivesSource,
         );
 
         $this->jsonMapMethodStatementsGenerator = new JsonMapMethodStatementsGenerator(

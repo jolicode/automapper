@@ -28,15 +28,22 @@ class ConfigurationTest extends TestCase
         self::assertContains('Since jolicode/automapper 10.4: Not setting the "discriminatorTypeFromObject" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', $deprecations);
         self::assertFalse($configuration->unionTriesEachClass);
         self::assertContains('Since jolicode/automapper 10.4: Not setting the "unionTriesEachClass" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', $deprecations);
+        self::assertFalse($configuration->objectMapperNestedTransformReceivesSource);
+        self::assertContains('Since jolicode/automapper 10.4: Not setting the "objectMapperNestedTransformReceivesSource" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', $deprecations);
     }
 
     public function testDiscriminatorTypeFromObjectCanBeEnabled(): void
     {
-        self::assertTrue((new Configuration(discriminatorTypeFromObject: true, unionTriesEachClass: false))->discriminatorTypeFromObject);
+        self::assertTrue((new Configuration(discriminatorTypeFromObject: true, unionTriesEachClass: false, objectMapperNestedTransformReceivesSource: false))->discriminatorTypeFromObject);
     }
 
     public function testUnionTriesEachClassCanBeEnabled(): void
     {
-        self::assertTrue((new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: true))->unionTriesEachClass);
+        self::assertTrue((new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: true, objectMapperNestedTransformReceivesSource: false))->unionTriesEachClass);
+    }
+
+    public function testObjectMapperNestedTransformReceivesSourceCanBeEnabled(): void
+    {
+        self::assertTrue((new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false, objectMapperNestedTransformReceivesSource: true))->objectMapperNestedTransformReceivesSource);
     }
 }

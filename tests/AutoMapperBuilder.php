@@ -34,6 +34,7 @@ class AutoMapperBuilder
         bool $discriminatorTypeFromObject = false,
         ?ClassMetadataFactoryInterface $classMetadataFactory = null,
         bool $unionTriesEachClass = false,
+        bool $objectMapperNestedTransformReceivesSource = false,
     ): AutoMapper {
         $skipCacheRemove = $_SERVER['SKIP_CACHE_REMOVE'] ?? false;
 
@@ -50,6 +51,7 @@ class AutoMapperBuilder
             allowReadOnlyTargetToPopulate: $allowReadOnlyTargetToPopulate,
             discriminatorTypeFromObject: $discriminatorTypeFromObject,
             unionTriesEachClass: $unionTriesEachClass,
+            objectMapperNestedTransformReceivesSource: $objectMapperNestedTransformReceivesSource,
         );
 
         return AutoMapper::create(

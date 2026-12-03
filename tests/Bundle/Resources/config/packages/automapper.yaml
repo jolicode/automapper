@@ -9,6 +9,7 @@ automapper:
     enabled: true
   api_platform: true
   object_mapper: true
+  object_mapper_nested_transform_receives_source: false
   doctrine: true
   name_converter: AutoMapper\Tests\Bundle\Resources\App\Service\IdNameConverter
   map_private_properties: false

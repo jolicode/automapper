@@ -42,6 +42,7 @@ use AutoMapper\Exception\InvalidArgumentException;
  *   "lazy_mapping"?: bool,
  *   "stream"?: bool,
  *   "object_mapper"?: \Symfony\Component\ObjectMapper\ObjectMapperInterface,
+ *   "object_mapper_parent"?: array{object, object|null},
  * }
  */
 class MapperContext
@@ -94,6 +95,13 @@ class MapperContext
      * once and cannot be counted or rewound, but never hold more than a single element.
      */
     public const string STREAM = 'stream';
+
+    /**
+     * The source and the target of the parent mapping, given to the ObjectMapper transform of a nested object.
+     *
+     * @internal
+     */
+    public const string OBJECT_MAPPER_PARENT = 'object_mapper_parent';
 
     /**
      * The object mapper injected into the transforms implementing the Symfony ObjectMapperAwareInterface.

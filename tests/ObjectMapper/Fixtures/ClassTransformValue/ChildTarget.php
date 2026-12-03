@@ -8,6 +8,8 @@ class ChildTarget
 {
     public function __construct(
         public string $valueType,
+        public string $sourceType = '',
+        public string $targetType = '',
     ) {
     }
 }
