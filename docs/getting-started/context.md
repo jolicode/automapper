@@ -31,7 +31,8 @@ $source = new User();
 $target = $autoMapper->map($source, UserDTO::class, ['groups' => ['read'], 'ignored_groups' => ['internal']]);
 ```
 
-In this case a property flagged with both the `read` and `internal` groups will not be mapped. When used through the
+In this case a property flagged with both the `read` and `internal` groups will not be mapped. All the groups of a
+property are checked, including the serializer `#[Groups]` overridden by the `groups` argument of `#[MapTo]` or `#[MapFrom]`. When used through the
 Symfony Serializer, the `AbstractNormalizer::IGNORED_GROUPS` option is supported.
 
 ### Allowed attributes

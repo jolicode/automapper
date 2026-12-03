@@ -55,14 +55,18 @@ final readonly class PropertyConditionsGenerator
 
             if (!$propertyMetadata->disableGroupsCheck) {
                 $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->groups); // Property groups
-                $conditions[] = $this->ignoredGroupsCheck($metadata->variableRegistry, $propertyMetadata->groups);
 
                 if ($propertyMetadata->groups === null) {
                     $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->source->groups); // Source groups
-                    $conditions[] = $this->ignoredGroupsCheck($metadata->variableRegistry, $propertyMetadata->source->groups);
                     $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->target->groups); // Target groups
-                    $conditions[] = $this->ignoredGroupsCheck($metadata->variableRegistry, $propertyMetadata->target->groups);
                 }
+
+                // Ignored groups exclude the property whatever its groups come from, even the overridden ones
+                $conditions[] = $this->ignoredGroupsCheck($metadata->variableRegistry, array_values(array_unique([
+                    ...$propertyMetadata->groups ?? [],
+                    ...$propertyMetadata->source->groups ?? [],
+                    ...$propertyMetadata->target->groups ?? [],
+                ])));
 
                 $conditions[] = $this->noGroupsCheck($metadata, $propertyMetadata);
             }

@@ -22,6 +22,10 @@ class Foo
     #[MapTo(target: 'array', groups: ['read', 'admin'])]
     public string $admin = 'admin';
 
+    #[Groups(['internal'])]
+    #[MapTo(target: 'array', groups: ['read'])]
+    public string $overridden = 'overridden';
+
     public string $ungrouped = 'ungrouped';
 }
 
@@ -38,6 +42,8 @@ return (static function () {
     $autoMapper = AutoMapperBuilder::buildAutoMapper();
 
     yield 'groups' => $autoMapper->map(new Foo(), 'array', ['groups' => ['read', 'internal'], 'ignored_groups' => ['internal']]);
+
+    yield 'overridden-groups' => $autoMapper->map(new Foo(), 'array', ['groups' => ['read'], 'ignored_groups' => ['internal']]);
 
     yield 'map-to-groups' => $autoMapper->map(new Foo(), 'array', ['groups' => ['read'], 'ignored_groups' => ['admin']]);
 

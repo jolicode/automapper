@@ -1,4 +1,5 @@
 [
   "id" => "id"
+  "overridden" => "overridden"
   "secret" => "secret"
 ]
