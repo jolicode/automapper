@@ -413,7 +413,7 @@ final class MetadataFactory
             new UniqueTypeTransformerFactory(),
             new DateTimeTransformerFactory(),
             new BuiltinTransformerFactory(),
-            new ArrayShapeTransformerFactory(),
+            new ArrayShapeTransformerFactory($sourceTypeExtractor),
             new ArrayTransformerFactory(),
             new ObjectTransformerFactory(),
             new EnumTransformerFactory(),

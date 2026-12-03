@@ -15,19 +15,29 @@ use PhpParser\Node\Stmt;
 /**
  * Transformer for array shape types (array{key: type, ...}) and object shape types (object{key: type, ...}).
  *
- * Applies per-key sub-transformers instead of a uniform loop, reading the keys from an array or the properties
+ * Applies per-key sub-transformers instead of a uniform loop, reading the keys from an array or the public properties
  * of an object, and writing them to an array or a \stdClass.
  *
  * @internal
  */
 final readonly class ArrayShapeTransformer implements \Stringable, TransformerInterface, DependentTransformerInterface
 {
+    /** The source is an array, or an \ArrayAccess object */
+    public const SOURCE_ARRAY = 'array';
+    /** The public and initialized properties of the source object are read */
+    public const SOURCE_OBJECT = 'object';
+    /** The source is checked at runtime, and read as an object or as an array */
+    public const SOURCE_MIXED = 'mixed';
+
     /**
-     * @param array<string|int, array{transformer: TransformerInterface, optional: bool}> $fieldTransformers
+     * @param array<string|int, array{transformer: TransformerInterface, optional: bool}>      $fieldTransformers       Transformers of the fields, read from an array for a mixed source
+     * @param self::SOURCE_*                                                                   $sourceAccess
+     * @param array<string|int, array{transformer: TransformerInterface, optional: bool}>|null $objectFieldTransformers Transformers of the fields read from an object for a mixed source
      */
     public function __construct(
         private array $fieldTransformers,
-        private bool $sourceIsObject = false,
+        private string $sourceAccess = self::SOURCE_ARRAY,
+        private ?array $objectFieldTransformers = null,
         private bool $targetIsObject = false,
     ) {
     }
@@ -40,12 +50,53 @@ final readonly class ArrayShapeTransformer implements \Stringable, TransformerIn
             new Stmt\Expression(new Expr\Assign($valuesVar, $this->targetIsObject ? new Expr\New_(new Name\FullyQualified(\stdClass::class)) : new Expr\Array_())),
         ];
 
-        foreach ($this->fieldTransformers as $key => $field) {
+        if (self::SOURCE_ARRAY === $this->sourceAccess) {
+            array_push($statements, ...$this->transformFields($this->fieldTransformers, $input, $valuesVar, $target, $propertyMapping, $uniqueVariableScope, $source));
+
+            return [$valuesVar, $statements];
+        }
+
+        // Only the public and initialized properties are read: get_object_vars() is called from the mapper scope
+        $varsVar = new Expr\Variable($uniqueVariableScope->getUniqueName('vars'));
+        $objectStatements = [
+            new Stmt\Expression(new Expr\Assign($varsVar, new Expr\FuncCall(new Name('get_object_vars'), [new Arg($input)]))),
+            ...$this->transformFields($this->objectFieldTransformers ?? $this->fieldTransformers, $varsVar, $valuesVar, $target, $propertyMapping, $uniqueVariableScope, $source),
+        ];
+
+        if (self::SOURCE_OBJECT === $this->sourceAccess) {
+            array_push($statements, ...$objectStatements);
+
+            return [$valuesVar, $statements];
+        }
+
+        $statements[] = new Stmt\If_(
+            new Expr\BinaryOp\BooleanAnd(
+                new Expr\FuncCall(new Name('is_object'), [new Arg($input)]),
+                new Expr\BooleanNot(new Expr\Instanceof_($input, new Name\FullyQualified(\ArrayAccess::class))),
+            ),
+            [
+                'stmts' => $objectStatements,
+                'else' => new Stmt\Else_($this->transformFields($this->fieldTransformers, $input, $valuesVar, $target, $propertyMapping, $uniqueVariableScope, $source)),
+            ],
+        );
+
+        return [$valuesVar, $statements];
+    }
+
+    /**
+     * @param array<string|int, array{transformer: TransformerInterface, optional: bool}> $fieldTransformers
+     *
+     * @return list<Stmt>
+     */
+    private function transformFields(array $fieldTransformers, Expr $input, Expr\Variable $valuesVar, Expr $target, PropertyMetadata $propertyMapping, UniqueVariableScope $uniqueVariableScope, Expr $source): array
+    {
+        $statements = [];
+
+        foreach ($fieldTransformers as $key => $field) {
             $keyExpr = \is_int($key) ? new Scalar\Int_($key) : new Scalar\String_($key);
-            $fieldInput = $this->sourceIsObject ? $this->propertyFetch($input, $key) : new Expr\ArrayDimFetch($input, $keyExpr);
 
             [$fieldOutput, $fieldStatements] = $field['transformer']->transform(
-                $fieldInput,
+                new Expr\ArrayDimFetch($input, $keyExpr),
                 $target,
                 $propertyMapping,
                 $uniqueVariableScope,
@@ -53,16 +104,13 @@ final readonly class ArrayShapeTransformer implements \Stringable, TransformerIn
                 null,
             );
 
-            $assignStmt = new Stmt\Expression(
+            $fieldStatements[] = new Stmt\Expression(
                 new Expr\Assign($this->targetIsObject ? $this->propertyFetch($valuesVar, $key) : new Expr\ArrayDimFetch($valuesVar, $keyExpr), $fieldOutput)
             );
-            $fieldStatements[] = $assignStmt;
 
             if ($field['optional']) {
                 $statements[] = new Stmt\If_(
-                    $this->sourceIsObject
-                        ? new Expr\FuncCall(new Name('property_exists'), [new Arg($input), new Arg(new Scalar\String_((string) $key))])
-                        : new Expr\FuncCall(new Name('array_key_exists'), [new Arg($keyExpr), new Arg($input)]),
+                    new Expr\FuncCall(new Name('array_key_exists'), [new Arg($keyExpr), new Arg($input)]),
                     ['stmts' => $fieldStatements],
                 );
             } else {
@@ -70,7 +118,7 @@ final readonly class ArrayShapeTransformer implements \Stringable, TransformerIn
             }
         }
 
-        return [$valuesVar, $statements];
+        return $statements;
     }
 
     private function propertyFetch(Expr $object, string|int $key): Expr\PropertyFetch
@@ -88,7 +136,7 @@ final readonly class ArrayShapeTransformer implements \Stringable, TransformerIn
     {
         $dependencies = [];
 
-        foreach ($this->fieldTransformers as $field) {
+        foreach ([...array_values($this->fieldTransformers), ...array_values($this->objectFieldTransformers ?? [])] as $field) {
             if ($field['transformer'] instanceof DependentTransformerInterface) {
                 array_push($dependencies, ...$field['transformer']->getDependencies());
             }

@@ -26,19 +26,22 @@ final class FromTargetMappingExtractor extends MappingExtractor
     public function getTypes(string $source, SourcePropertyMetadata $sourceProperty, string $target, TargetPropertyMetadata $targetProperty, bool $extractTypesFromGetter): array
     {
         $targetType = $this->targetTypeExtractor->getType($target, $targetProperty->property) ?? Type::mixed();
-        $sourceType = $this->transformTargetType($source, $targetType);
+        $sourceType = self::transformTargetType($source, $targetType);
 
         return [$sourceType ?? Type::mixed(), $targetType];
     }
 
-    private function transformTargetType(string $source, ?Type $type = null): ?Type
+    /**
+     * Guess the type of a value read from an untyped source (array, \stdClass, ...) to write the given target type.
+     */
+    public static function transformTargetType(string $source, ?Type $type = null): ?Type
     {
         if (null === $type) {
             return null;
         }
 
         if ($type instanceof Type\NullableType) {
-            $wrappedType = $this->transformTargetType($source, $type->getWrappedType());
+            $wrappedType = self::transformTargetType($source, $type->getWrappedType());
 
             if (null === $wrappedType) {
                 return null;
@@ -51,7 +54,7 @@ final class FromTargetMappingExtractor extends MappingExtractor
             $types = [];
 
             foreach ($type->getTypes() as $subType) {
-                $transformedType = $this->transformTargetType($source, $subType);
+                $transformedType = self::transformTargetType($source, $subType);
 
                 if ($transformedType) {
                     $types[] = $transformedType;
@@ -73,7 +76,7 @@ final class FromTargetMappingExtractor extends MappingExtractor
             $types = [];
 
             foreach ($type->getTypes() as $subType) {
-                $transformedType = $this->transformTargetType($source, $subType);
+                $transformedType = self::transformTargetType($source, $subType);
 
                 if ($transformedType) {
                     $types[] = $transformedType;
@@ -94,7 +97,7 @@ final class FromTargetMappingExtractor extends MappingExtractor
         if ($type instanceof Type\ArrayShapeType) {
             $transformedShape = [];
             foreach ($type->getShape() as $key => $field) {
-                $transformedType = $this->transformTargetType($source, $field['type']);
+                $transformedType = self::transformTargetType($source, $field['type']);
                 $transformedShape[$key] = [
                     'type' => $transformedType ?? Type::mixed(),
                     'optional' => $field['optional'],
@@ -113,7 +116,7 @@ final class FromTargetMappingExtractor extends MappingExtractor
             $transformedShape = [];
             foreach ($type->getShape() as $key => $field) {
                 $transformedShape[$key] = [
-                    'type' => $this->transformTargetType($source, $field['type']) ?? Type::mixed(),
+                    'type' => self::transformTargetType($source, $field['type']) ?? Type::mixed(),
                     'optional' => $field['optional'] ?? false,
                 ];
             }
@@ -126,8 +129,8 @@ final class FromTargetMappingExtractor extends MappingExtractor
         }
 
         if ($type instanceof Type\CollectionType) {
-            $keyType = $this->transformTargetType($source, $type->getCollectionKeyType());
-            $valueType = $this->transformTargetType($source, $type->getCollectionValueType());
+            $keyType = self::transformTargetType($source, $type->getCollectionKeyType());
+            $valueType = self::transformTargetType($source, $type->getCollectionValueType());
 
             return Type::array($valueType, $keyType, $type->isList());
         }

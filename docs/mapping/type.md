@@ -77,4 +77,5 @@ class User
 $user = $autoMapper->map(['profile' => ['name' => 'Jane', 'age' => '30', 'address' => ['city' => 'Lille']]], User::class);
 ```
 
-Optional keys are only mapped when they exist in the source.
+Optional keys are only mapped when they exist in the source. When reading from an object, only its public and initialized
+properties are read.

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace AutoMapper\Transformer;
 
+use AutoMapper\Extractor\FromTargetMappingExtractor;
 use AutoMapper\Metadata\MapperMetadata;
 use AutoMapper\Metadata\SourcePropertyMetadata;
 use AutoMapper\Metadata\TargetPropertyMetadata;
+use Symfony\Component\PropertyInfo\PropertyTypeExtractorInterface;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeIdentifier;
 
@@ -20,6 +22,11 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
 final class ArrayShapeTransformerFactory implements TransformerFactoryInterface, PrioritizedTransformerFactoryInterface, ChainTransformerFactoryAwareInterface
 {
     use ChainTransformerFactoryAwareTrait;
+
+    public function __construct(
+        private readonly ?PropertyTypeExtractorInterface $sourceTypeExtractor = null,
+    ) {
+    }
 
     public function getTransformer(SourcePropertyMetadata $source, TargetPropertyMetadata $target, MapperMetadata $mapperMetadata): ?TransformerInterface
     {
@@ -38,25 +45,50 @@ final class ArrayShapeTransformerFactory implements TransformerFactoryInterface,
             return null;
         }
 
+        $targetIsObject = $targetType instanceof Type\ObjectShapeType;
+
+        // A shape is read key by key from an array
+        if ($sourceType instanceof Type\ArrayShapeType || $this->isArray($sourceType)) {
+            $fieldTransformers = $this->createFieldTransformers($source, $target, $mapperMetadata, $this->getShapeFieldType(...));
+
+            return null === $fieldTransformers ? null : new ArrayShapeTransformer($fieldTransformers, ArrayShapeTransformer::SOURCE_ARRAY, targetIsObject: $targetIsObject);
+        }
+
+        // Or from the public properties of an object
+        if ($sourceType instanceof Type\ObjectShapeType || $sourceType->isIdentifiedBy(TypeIdentifier::OBJECT)) {
+            $fieldTransformers = $this->createFieldTransformers($source, $target, $mapperMetadata, $this->getObjectFieldType(...));
+
+            return null === $fieldTransformers ? null : new ArrayShapeTransformer($fieldTransformers, ArrayShapeTransformer::SOURCE_OBJECT, targetIsObject: $targetIsObject);
+        }
+
+        // When the source is not known, it is checked at runtime
+        $arrayFieldTransformers = $this->createFieldTransformers($source, $target, $mapperMetadata, fn (Type $sourceType, string|int $key, Type $fieldTargetType) => $this->getUntypedFieldType('array', $fieldTargetType));
+        $objectFieldTransformers = $this->createFieldTransformers($source, $target, $mapperMetadata, fn (Type $sourceType, string|int $key, Type $fieldTargetType) => $this->getUntypedFieldType(\stdClass::class, $fieldTargetType));
+
+        if (null === $arrayFieldTransformers || null === $objectFieldTransformers) {
+            return null;
+        }
+
+        return new ArrayShapeTransformer($arrayFieldTransformers, ArrayShapeTransformer::SOURCE_MIXED, $objectFieldTransformers, $targetIsObject);
+    }
+
+    /**
+     * @param callable(Type, string|int, Type, MapperMetadata): Type $getFieldSourceType
+     *
+     * @return array<string|int, array{transformer: TransformerInterface, optional: bool}>|null
+     */
+    private function createFieldTransformers(SourcePropertyMetadata $source, TargetPropertyMetadata $target, MapperMetadata $mapperMetadata, callable $getFieldSourceType): ?array
+    {
+        \assert(null !== $source->type);
+        \assert($target->type instanceof Type\ArrayShapeType || $target->type instanceof Type\ObjectShapeType);
+
         $fieldTransformers = [];
-        $sourceIsUntyped = isset($mapperMetadata->source) && $mapperMetadata->isSourceArrayLike();
 
-        $sourceShape = $sourceType instanceof Type\ArrayShapeType || $sourceType instanceof Type\ObjectShapeType ? $sourceType->getShape() : [];
-
-        foreach ($targetType->getShape() as $key => $field) {
+        foreach ($target->type->getShape() as $key => $field) {
             $fieldTargetType = $field['type'];
+            $fieldSourceType = $getFieldSourceType($source->type, $key, $fieldTargetType, $mapperMetadata);
 
-            if ($sourceIsUntyped) {
-                $fieldSourceType = $sourceShape[$key]['type'] ?? Type::mixed();
-                [$fieldSourceType] = $this->overrideSourceCollectionType($fieldSourceType, $fieldTargetType);
-            } else {
-                $fieldSourceType = $sourceShape[$key]['type'] ?? $fieldTargetType;
-            }
-
-            $newSource = $source->withType($fieldSourceType);
-            $newTarget = $target->withType($fieldTargetType);
-
-            $fieldTransformer = $this->chainTransformerFactory->getTransformer($newSource, $newTarget, $mapperMetadata);
+            $fieldTransformer = $this->chainTransformerFactory->getTransformer($source->withType($fieldSourceType), $target->withType($fieldTargetType), $mapperMetadata);
 
             if (null === $fieldTransformer) {
                 return null;
@@ -68,27 +100,58 @@ final class ArrayShapeTransformerFactory implements TransformerFactoryInterface,
             ];
         }
 
-        return new ArrayShapeTransformer(
-            $fieldTransformers,
-            sourceIsObject: $this->isObject($sourceType),
-            targetIsObject: $targetType instanceof Type\ObjectShapeType,
-        );
+        return $fieldTransformers;
+    }
+
+    private function getShapeFieldType(Type $sourceType, string|int $key, Type $fieldTargetType, MapperMetadata $mapperMetadata): Type
+    {
+        $sourceShape = $sourceType instanceof Type\ArrayShapeType || $sourceType instanceof Type\ObjectShapeType ? $sourceType->getShape() : [];
+
+        if (isset($mapperMetadata->source) && $mapperMetadata->isSourceArrayLike()) {
+            [$fieldSourceType] = $this->overrideSourceCollectionType($sourceShape[$key]['type'] ?? Type::mixed(), $fieldTargetType);
+
+            return $fieldSourceType;
+        }
+
+        if (isset($sourceShape[$key])) {
+            return $sourceShape[$key]['type'];
+        }
+
+        // A plain array without shape
+        if (!$sourceType instanceof Type\ArrayShapeType && !$sourceType instanceof Type\ObjectShapeType) {
+            return $this->getUntypedFieldType('array', $fieldTargetType);
+        }
+
+        return $fieldTargetType;
+    }
+
+    private function getObjectFieldType(Type $sourceType, string|int $key, Type $fieldTargetType, MapperMetadata $mapperMetadata): Type
+    {
+        if ($sourceType instanceof Type\ObjectShapeType) {
+            return $this->getShapeFieldType($sourceType, $key, $fieldTargetType, $mapperMetadata);
+        }
+
+        // Read the type of the property from the source class
+        if ($sourceType instanceof Type\ObjectType && \stdClass::class !== $sourceType->getClassName() && null !== $this->sourceTypeExtractor) {
+            return $this->sourceTypeExtractor->getType($sourceType->getClassName(), (string) $key) ?? Type::mixed();
+        }
+
+        return $this->getUntypedFieldType(\stdClass::class, $fieldTargetType);
     }
 
     /**
-     * Whether the shape fields are read as properties of an object, instead of keys of an array.
+     * @param 'array'|class-string $source
      */
-    private function isObject(Type $type): bool
+    private function getUntypedFieldType(string $source, Type $fieldTargetType): Type
     {
-        if ($type instanceof Type\ObjectShapeType) {
-            return true;
-        }
+        [$fieldSourceType] = $this->overrideSourceCollectionType(FromTargetMappingExtractor::transformTargetType($source, $fieldTargetType) ?? Type::mixed(), $fieldTargetType);
 
-        if ($type instanceof Type\ArrayShapeType) {
-            return false;
-        }
+        return $fieldSourceType;
+    }
 
-        return $type->isIdentifiedBy(TypeIdentifier::OBJECT) && !$type->isIdentifiedBy(TypeIdentifier::ARRAY, TypeIdentifier::MIXED);
+    private function isArray(Type $type): bool
+    {
+        return $type->isIdentifiedBy(TypeIdentifier::ARRAY) && !$type->isIdentifiedBy(TypeIdentifier::OBJECT, TypeIdentifier::MIXED);
     }
 
     /**

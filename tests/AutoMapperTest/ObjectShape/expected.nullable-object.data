@@ -1,0 +1,6 @@
+AutoMapper\Tests\AutoMapperTest\ObjectShape\NullableDto {
+  +profile: {
+    +"age": 5
+    +"name": "Jo"
+  }
+}

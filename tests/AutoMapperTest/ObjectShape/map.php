@@ -37,6 +37,41 @@ class QuotedKeyDto
     public object $location;
 }
 
+class NullableDto
+{
+    /** @var object{name: string, age: int}|null */
+    public ?object $profile = null;
+}
+
+class Profile
+{
+    public string $name = 'Jo';
+    public string $age = '5';
+    public string $nickname;
+    public string $extra = 'not in the shape';
+    public Address $address;
+}
+
+class ClassSource
+{
+    public Profile $profile;
+}
+
+class StdClassSource
+{
+    public \stdClass $profile;
+}
+
+class ObjectSource
+{
+    public object $profile;
+}
+
+class MixedSource
+{
+    public mixed $profile;
+}
+
 class ArrayShapeDto
 {
     /** @var array{name: string, age: int, nickname?: string, address: array{city: string}} */
@@ -80,4 +115,50 @@ return (static function () {
     }
 
     yield 'array-shape-to-object-shape' => $autoMapper->map($arrayShape, Dto::class);
+
+    $profile = new Profile();
+    $profile->address = new Address();
+    $profile->address->city = 'Lens';
+
+    // Field types are read from the Profile class, and the uninitialized optional "nickname" is skipped
+    $classSource = new ClassSource();
+    $classSource->profile = $profile;
+
+    yield 'class-source' => $autoMapper->map($classSource, Dto::class);
+
+    $profileWithNickname = clone $profile;
+    $profileWithNickname->nickname = 'Joe';
+    $classSource = new ClassSource();
+    $classSource->profile = $profileWithNickname;
+
+    yield 'class-source-with-optional' => $autoMapper->map($classSource, Dto::class);
+
+    // Only the keys of the shape are kept, in a new \stdClass
+    $objectSource = new ObjectSource();
+    $objectSource->profile = $profile;
+
+    yield 'object-source' => $autoMapper->map($objectSource, Dto::class);
+
+    $json = json_decode('{"name": "Jill", "age": "33", "address": {"city": "Arras"}}');
+
+    $stdClassSource = new StdClassSource();
+    $stdClassSource->profile = $json;
+
+    yield 'stdclass-source' => $autoMapper->map($stdClassSource, Dto::class);
+
+    $mixedSource = new MixedSource();
+    $mixedSource->profile = $json;
+
+    yield 'mixed-source-with-stdclass' => $autoMapper->map($mixedSource, Dto::class);
+
+    $mixedSource = new MixedSource();
+    $mixedSource->profile = ['name' => 'Jim', 'age' => '44', 'nickname' => 'J', 'address' => ['city' => 'Douai']];
+
+    yield 'mixed-source-with-array' => $autoMapper->map($mixedSource, Dto::class);
+
+    yield 'nullable-null' => $autoMapper->map(['profile' => null], NullableDto::class);
+
+    yield 'nullable-array' => $autoMapper->map(['profile' => ['name' => 'Jo', 'age' => '7']], NullableDto::class);
+
+    yield 'nullable-object' => $autoMapper->map($classSource, NullableDto::class);
 })();
