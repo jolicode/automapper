@@ -21,6 +21,8 @@ final class ValueObjectTypes
         \DateInterval::class,
         \UnitEnum::class,
         \Symfony\Component\Uid\AbstractUid::class,
+        \BcMath\Number::class,
+        \GMP::class,
     ];
 
     /**

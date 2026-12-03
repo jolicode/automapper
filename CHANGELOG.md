@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Map object shapes (`object{name: string, age?: int}`) to and from `\stdClass`, objects and arrays, with Symfony 8.1
 
 ### Fixed
+- Stream `BcMath\Number` and `GMP` properties as numeric strings with the JSON streamer, map them from
+  and to strings when mapping to or from an array, and between each other. Reading a value which is
+  not a numeric string or an integer now throws an `InvalidArgumentException`. A top-level
+  `BcMath\Number` or `GMP` is delegated to the Symfony implementation, which supports it since
+  Symfony 8.2
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias
 
 ## [10.3.0] - 2026-09-16
