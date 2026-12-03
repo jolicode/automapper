@@ -46,7 +46,12 @@ $source = new User();
 $target = $autoMapper->map($source, UserDTO::class, ['groups' => ['Default'], 'enable_default_groups' => true]);
 ```
 
-In this case properties without groups are mapped, as well as properties in the `Default`, `User` or `UserDTO` groups.
+In this case properties without groups are mapped. The serializer `#[Groups]` of each class are checked against the
+default groups of that class only: a `User` property in the `Default` or `User` group is mapped, but a `User` property
+in the `UserDTO` group is not (and the same goes for `UserDTO` properties with the `Default` and `UserDTO` groups).
+The groups set with the `groups` argument of `#[MapTo]` or `#[MapFrom]` belong to the mapping of the property, so they
+match `Default` and the short names of both classes.
+
 Requesting only other groups still excludes the properties without groups.
 
 ### Allowed attributes
