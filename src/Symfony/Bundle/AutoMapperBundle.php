@@ -6,6 +6,7 @@ namespace AutoMapper\Symfony\Bundle;
 
 use AutoMapper\Symfony\Bundle\DependencyInjection\AutoMapperExtension;
 use AutoMapper\Symfony\Bundle\DependencyInjection\Compiler\DoctrineCompilerPass;
+use AutoMapper\Symfony\Bundle\DependencyInjection\Compiler\JsonStreamerDefaultOptionsPass;
 use AutoMapper\Symfony\Bundle\DependencyInjection\Compiler\JsonStreamerValueObjectPass;
 use AutoMapper\Symfony\Bundle\DependencyInjection\Compiler\MapperServiceLocatorPass;
 use AutoMapper\Symfony\Bundle\DependencyInjection\Compiler\TransformerFactoryPass;
@@ -24,6 +25,7 @@ class AutoMapperBundle extends Bundle
         $container->addCompilerPass(new JsonStreamerValueObjectPass());
         $container->addCompilerPass(new MapperServiceLocatorPass());
         $container->addCompilerPass(new TransformerFactoryPass());
+        $container->addCompilerPass(new JsonStreamerDefaultOptionsPass());
     }
 
     public function getContainerExtension(): ?ExtensionInterface

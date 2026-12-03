@@ -153,6 +153,19 @@ $json = $streamWriter->write($user, Type::object(User::class), [
 The AutoMapper context keys can be used as well, and take precedence when both are given in the same
 options.
 
+## Default options
+
+The default options configured for the Symfony JsonStreamer (Symfony 8.1+) are applied to the
+AutoMapper reader and writer as well, the options given to `read()` / `write()` overriding them:
+
+```yaml
+framework:
+  json_streamer:
+    enabled: true
+    default_options:
+      date_time_format: 'Y-m-d'
+```
+
 ## Streaming a collection
 
 Reading a JSON array of objects returns a lazy collection: elements are decoded and mapped one at a

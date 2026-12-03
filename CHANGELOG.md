@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `MapperContext::DATEINTERVAL_FORMAT` to format a `\DateInterval` mapped to a string property
 - Add `MapperContext::UID_FORMAT` to write Symfony Uids as `canonical`, `rfc4122`, `base32` or `base58`;
   Symfony Uids are now read from any of these formats
+- Apply the Symfony JsonStreamer `default_options` configuration when streaming JSON through the
+  AutoMapper, and allow to pass default options to its reader and writer
 
 ### Fixed
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias

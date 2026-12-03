@@ -52,11 +52,21 @@ final class JsonStreamReader implements StreamReaderInterface
          * @var list<class-string>
          */
         private readonly array $valueObjectClasses = [],
+        /**
+         * Options applied to every call, unless overridden by the given options, like the
+         * `$defaultOptions` of the Symfony implementation.
+         *
+         * @var MapperContextArray
+         */
+        private readonly array $defaultOptions = [],
     ) {
     }
 
     public function read($input, Type $type, array $options = []): mixed
     {
+        // the call-time options are translated before the default ones, so they always take precedence
+        $mapperContext = JsonStreamerOptions::toMapperContext($options, $this->defaultOptions);
+        $options += $this->defaultOptions;
         $unwrapped = $this->unwrap($type);
 
         if ($unwrapped instanceof CollectionType) {
@@ -67,7 +77,7 @@ final class JsonStreamReader implements StreamReaderInterface
                 $decoded = json_stream_decode($input, $buffered ? 0 : JSON_STREAM_TRANSIENT);
 
                 $mapper = $this->jsonMapper($className);
-                $context = JsonStreamerOptions::toMapperContext($options);
+                $context = $mapperContext;
 
                 return new LazyCollection(
                     // a decoded container is always a document object, anything else is a scalar
@@ -86,7 +96,7 @@ final class JsonStreamReader implements StreamReaderInterface
             $buffered = !($options[MapperContext::STREAM] ?? false);
             $decoded = json_stream_decode($input, $buffered ? 0 : JSON_STREAM_TRANSIENT);
 
-            return $this->jsonMapper($className)->map($decoded, JsonStreamerOptions::toMapperContext($options));
+            return $this->jsonMapper($className)->map($decoded, $mapperContext);
         }
 
         return $this->fallbackStreamReader->read($input, $type, $options);

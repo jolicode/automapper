@@ -35,6 +35,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\KernelInterface;
+use Symfony\Component\JsonStreamer\JsonStreamWriter as SymfonyJsonStreamWriter;
 use Symfony\Component\JsonStreamer\StreamReaderInterface;
 use Symfony\Component\JsonStreamer\StreamWriterInterface;
 use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
@@ -393,6 +394,30 @@ class ServiceInstantiationTest extends WebTestCase
 
         self::assertJsonStringEqualsJsonString('{"reference":"F-1","total":"10 EUR"}', $json);
         self::assertEquals($invoice, $reader->read($json, Type::object(Invoice::class)));
+    }
+
+    public function testJsonStreamerAppliesTheDefaultOptions(): void
+    {
+        $symfonyWriterParameters = array_map(
+            static fn (\ReflectionParameter $parameter): string => $parameter->getName(),
+            (new \ReflectionMethod(SymfonyJsonStreamWriter::class, '__construct'))->getParameters(),
+        );
+
+        if (!\in_array('defaultOptions', $symfonyWriterParameters, true)) {
+            self::markTestSkipped('The JsonStreamer default options are supported since Symfony 8.1.');
+        }
+
+        static::bootKernel([
+            'additionalConfigFile' => __DIR__ . '/Resources/config/with-json-streamer-default-options.yml',
+        ]);
+        $container = self::getContainer();
+
+        // the configured default options are given to the AutoMapper reader and writer
+        foreach ([$container->get(StreamReaderInterface::class), $container->get(StreamWriterInterface::class)] as $streamer) {
+            $defaultOptions = (new \ReflectionProperty($streamer, 'defaultOptions'))->getValue($streamer);
+
+            self::assertSame('Y-m-d', $defaultOptions['date_time_format'] ?? null);
+        }
     }
 
     public function testMapFromClassWithPrivatePropertyPhpstan(): void
