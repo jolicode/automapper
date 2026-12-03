@@ -35,6 +35,7 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
         AbstractObjectNormalizer::DEEP_OBJECT_TO_POPULATE => MapperContext::DEEP_TARGET_TO_POPULATE,
         AbstractObjectNormalizer::SKIP_NULL_VALUES => MapperContext::SKIP_NULL_VALUES,
         DateTimeNormalizer::FORMAT_KEY => MapperContext::DATETIME_FORMAT,
+        DateTimeNormalizer::TIMEZONE_KEY => MapperContext::DATETIME_TIMEZONE,
     ];
 
     public function __construct(

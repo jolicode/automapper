@@ -11,5 +11,4 @@ AutoMapper\Tests\AutoMapperTest\ContextFormats\Formats {
     time: "2021-02-01 07:34:28.260 UTC"
   }
   +date: null
-  +interval: null
 }

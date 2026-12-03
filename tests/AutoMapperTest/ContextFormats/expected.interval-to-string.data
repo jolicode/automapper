@@ -1,0 +1,3 @@
+AutoMapper\Tests\AutoMapperTest\ContextFormats\IntervalAsString {
+  +interval: "P1Y2M3DT4H5M6S"
+}

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace AutoMapper\Tests\JsonStreamer;
 
+use AutoMapper\Exception\InvalidArgumentException;
+use AutoMapper\JsonStreamer\JsonStreamerOptions;
 use AutoMapper\JsonStreamer\JsonStreamReader;
 use AutoMapper\JsonStreamer\JsonStreamWriter;
+use AutoMapper\MapperContext;
 use AutoMapper\Tests\AutoMapperBuilder;
 use AutoMapper\Tests\AutoMapperTestCase;
 use AutoMapper\Tests\Fixtures\JsonStreamer\Event;
@@ -87,6 +90,57 @@ class JsonStreamerOptionsTest extends AutoMapperTestCase
         self::assertSame('2026-03', json_decode($json, true)['startAt']);
     }
 
+    public function testCallTimeOptionsWinOverDefaultOptions(): void
+    {
+        // whichever naming each side uses, the call time option wins
+        self::assertSame('Y', JsonStreamerOptions::toMapperContext(['date_time_format' => 'Y'], ['datetime_format' => 'Y-m-d'])[MapperContext::DATETIME_FORMAT]);
+        self::assertSame('Y', JsonStreamerOptions::toMapperContext(['datetime_format' => 'Y'], ['date_time_format' => 'Y-m-d'])[MapperContext::DATETIME_FORMAT]);
+        self::assertSame('Y', JsonStreamerOptions::toMapperContext(['date_time_format' => 'Y'], ['date_time_format' => 'Y-m-d'])[MapperContext::DATETIME_FORMAT]);
+
+        // and the default options apply otherwise
+        self::assertSame('Y-m-d', JsonStreamerOptions::toMapperContext([], ['date_time_format' => 'Y-m-d'])[MapperContext::DATETIME_FORMAT]);
+        self::assertSame('Europe/Paris', JsonStreamerOptions::toMapperContext(['date_time_format' => 'Y'], ['date_time_timezone' => 'Europe/Paris'])[MapperContext::DATETIME_TIMEZONE]);
+    }
+
+    public function testForcedTimezoneIsNotAppliedOnWrite(): void
+    {
+        $writer = new JsonStreamWriter(AutoMapperBuilder::buildAutoMapper(classPrefix: 'JsonStreamerOptionsForcedTimezone_'), FallbackJsonStreamWriter::create());
+
+        $json = (string) $writer->write(self::event(), Type::object(Event::class), [MapperContext::DATETIME_FORCE_TIMEZONE => 'Europe/Paris']);
+
+        self::assertSame('2026-03-11T17:00:00+00:00', json_decode($json, true)['startAt']);
+    }
+
+    public function testInvalidUidFormat(): void
+    {
+        $writer = new JsonStreamWriter(AutoMapperBuilder::buildAutoMapper(classPrefix: 'JsonStreamerOptionsInvalidUid_'), FallbackJsonStreamWriter::create());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The "base64" format is not valid.');
+
+        iterator_to_array($writer->write(self::event(), Type::object(Event::class), ['uid_format' => 'base64']), false);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideInvalidIntervals(): iterable
+    {
+        yield 'malformed' => ['"P1X"', 'Cannot create a "DateInterval" from "P1X"'];
+        yield 'not a string' => ['12', 'Cannot create a "DateInterval" from a value of type "int"'];
+    }
+
+    #[DataProvider('provideInvalidIntervals')]
+    public function testInvalidInterval(string $interval, string $message): void
+    {
+        $reader = new JsonStreamReader(AutoMapperBuilder::buildAutoMapper(classPrefix: 'JsonStreamerOptionsInvalidInterval_'), FallbackJsonStreamReader::create());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        $reader->read('{"duration":' . $interval . '}', Type::object(Event::class));
+    }
+
     /**
      * @param array<string, mixed> $options
      */
@@ -112,6 +166,7 @@ class JsonStreamerOptionsTest extends AutoMapperTestCase
     {
         yield 'default' => [[]];
         yield 'date time' => [['date_time_format' => \DateTimeInterface::ATOM, 'date_time_timezone' => 'America/New_York']];
+        yield 'date time zone object' => [['date_time_timezone' => new \DateTimeZone('Asia/Tokyo')]];
         yield 'date interval' => [['date_interval_format' => '%rP%dDT%hH%iM']];
         yield 'canonical uid' => [['uid_format' => 'canonical']];
         yield 'rfc4122 uid' => [['uid_format' => 'rfc4122']];

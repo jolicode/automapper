@@ -140,6 +140,11 @@ final class FromTargetMappingExtractor extends MappingExtractor
             return Type::string();
         }
 
+        // Transform date interval to string, only for the json document to keep the existing array behavior
+        if ('json' === $source && $type instanceof Type\ObjectType && is_a($type->getClassName(), \DateInterval::class, true)) {
+            return Type::string();
+        }
+
         // Transform objects to array or \stdClass given the target
         if ($type instanceof Type\ObjectType && \stdClass::class !== $type->getClassName()) {
             // `json` behaves like `array` here: the nested value is another decoded document, and

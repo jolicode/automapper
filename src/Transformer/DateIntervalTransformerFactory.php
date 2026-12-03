@@ -8,6 +8,7 @@ use AutoMapper\Metadata\MapperMetadata;
 use AutoMapper\Metadata\SourcePropertyMetadata;
 use AutoMapper\Metadata\TargetPropertyMetadata;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * Maps a \DateInterval from and to its ISO 8601 duration string, like the Symfony serializer and
@@ -19,19 +20,16 @@ final class DateIntervalTransformerFactory implements TransformerFactoryInterfac
 {
     public function getTransformer(SourcePropertyMetadata $source, TargetPropertyMetadata $target, MapperMetadata $mapperMetadata): ?TransformerInterface
     {
-        $isSourceInterval = $this->isDateInterval($source->type);
-        $isTargetInterval = $this->isDateInterval($target->type);
-
-        // an interval to interval mapping keeps the existing behavior
-        if ($isSourceInterval === $isTargetInterval) {
-            return null;
-        }
-
-        if ($isSourceInterval) {
+        // like the date times, only from or to a string: the other mappings keep their behavior
+        if ($this->isDateInterval($source->type) && $target->type?->isIdentifiedBy(TypeIdentifier::STRING)) {
             return new DateIntervalToStringTransformer();
         }
 
-        return new StringToDateIntervalTransformer();
+        if ($this->isDateInterval($target->type) && $source->type?->isIdentifiedBy(TypeIdentifier::STRING)) {
+            return new StringToDateIntervalTransformer();
+        }
+
+        return null;
     }
 
     private function isDateInterval(?Type $type): bool

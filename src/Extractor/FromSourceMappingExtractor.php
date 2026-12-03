@@ -125,6 +125,11 @@ final class FromSourceMappingExtractor extends MappingExtractor
             return Type::string();
         }
 
+        // Transform date interval to string, only for the json document to keep the existing array behavior
+        if ('json' === $target && $type instanceof Type\ObjectType && is_a($type->getClassName(), \DateInterval::class, true)) {
+            return Type::string();
+        }
+
         // Transform objects to array or \stdClass given the target
         if ($type instanceof Type\ObjectType && \stdClass::class !== $type->getClassName()) {
             return \in_array($target, ['array', 'json'], true) ? Type::arrayShape([]) : Type::object(\stdClass::class);

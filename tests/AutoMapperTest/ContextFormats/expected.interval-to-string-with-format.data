@@ -1,0 +1,3 @@
+AutoMapper\Tests\AutoMapperTest\ContextFormats\IntervalAsString {
+  +interval: "3D4H"
+}
