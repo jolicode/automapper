@@ -163,7 +163,7 @@ framework:
   json_streamer:
     enabled: true
     default_options:
-      datetime_format: 'Y-m-d'
+      date_time_format: 'Y-m-d'
 ```
 
 ## Streaming a collection

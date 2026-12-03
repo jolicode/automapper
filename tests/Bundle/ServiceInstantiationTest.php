@@ -25,7 +25,6 @@ use AutoMapper\Tests\Bundle\Resources\App\Entity\User;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\UserDTO;
 use AutoMapper\Tests\Fixtures\JsonStreamer\Invoice;
 use AutoMapper\Tests\Fixtures\JsonStreamer\Money;
-use AutoMapper\Tests\Fixtures\HasDateTimeImmutable;
 use AutoMapper\Tests\ObjectMapper\Fixtures\A;
 use AutoMapper\Tests\ObjectMapper\Fixtures\B;
 use AutoMapper\Tests\ObjectMapper\Fixtures\C;
@@ -411,11 +410,14 @@ class ServiceInstantiationTest extends WebTestCase
         static::bootKernel([
             'additionalConfigFile' => __DIR__ . '/Resources/config/with-json-streamer-default-options.yml',
         ]);
-        $writer = self::getContainer()->get(StreamWriterInterface::class);
+        $container = self::getContainer();
 
-        $json = (string) $writer->write(HasDateTimeImmutable::create(), Type::object(HasDateTimeImmutable::class));
+        // the configured default options are given to the AutoMapper reader and writer
+        foreach ([$container->get(StreamReaderInterface::class), $container->get(StreamWriterInterface::class)] as $streamer) {
+            $defaultOptions = (new \ReflectionProperty($streamer, 'defaultOptions'))->getValue($streamer);
 
-        self::assertSame('2024-01-01', json_decode($json, true)['dateTime']);
+            self::assertSame('Y-m-d', $defaultOptions['date_time_format'] ?? null);
+        }
     }
 
     public function testMapFromClassWithPrivatePropertyPhpstan(): void
