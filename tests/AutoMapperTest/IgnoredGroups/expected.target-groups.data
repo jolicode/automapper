@@ -1,0 +1,4 @@
+AutoMapper\Tests\AutoMapperTest\IgnoredGroups\Bar {
+  +id: "id"
+  +secret: ? string
+}

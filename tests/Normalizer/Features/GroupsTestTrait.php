@@ -89,4 +89,38 @@ trait GroupsTestTrait
 
         $this->assertEquals([], $normalizer->normalize($obj, null, ['groups' => ['notExist']]));
     }
+
+    public function testNormalizeWithIgnoredGroups(): void
+    {
+        $normalizer = $this->getNormalizerForGroups();
+
+        $obj = new GroupDummy();
+        $obj->setFoo('foo');
+        $obj->setBar('bar');
+        $obj->setFooBar('fooBar');
+
+        $this->assertEquals([
+            'bar' => 'bar',
+        ], $normalizer->normalize($obj, null, ['groups' => ['a', 'c'], 'ignored_groups' => ['a']]));
+
+        $normalized = $normalizer->normalize($obj, null, ['groups' => ['a', 'c'], 'ignored_groups' => 'b']);
+        $this->assertSame('foo', $normalized['foo']);
+        $this->assertArrayNotHasKey('bar', $normalized);
+        $this->assertArrayNotHasKey('fooBar', $normalized);
+    }
+
+    public function testDenormalizeWithIgnoredGroups(): void
+    {
+        $normalizer = $this->getDenormalizerForGroups();
+
+        $obj = new GroupDummy();
+        $obj->setFoo('foo');
+
+        $this->assertEquals($obj, $normalizer->denormalize(
+            ['foo' => 'foo', 'bar' => 'bar', 'fooBar' => 'fooBar'],
+            GroupDummy::class,
+            null,
+            ['groups' => ['a', 'b'], 'ignored_groups' => ['b']]
+        ));
+    }
 }

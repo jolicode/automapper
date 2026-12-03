@@ -29,6 +29,7 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
 {
     private const array SERIALIZER_CONTEXT_MAPPING = [
         AbstractNormalizer::GROUPS => MapperContext::GROUPS,
+        'ignored_groups' => MapperContext::IGNORED_GROUPS, // AbstractNormalizer::IGNORED_GROUPS, Symfony >= 8.2
         AbstractNormalizer::ATTRIBUTES => MapperContext::ALLOWED_ATTRIBUTES,
         AbstractNormalizer::IGNORED_ATTRIBUTES => MapperContext::IGNORED_ATTRIBUTES,
         AbstractNormalizer::OBJECT_TO_POPULATE => MapperContext::TARGET_TO_POPULATE,
@@ -167,6 +168,10 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
 
             $context[$autoMapperContextName] = $serializerContext[$serializerContextName] ?? null;
             unset($serializerContext[$serializerContextName]);
+        }
+
+        if (\is_scalar($context[MapperContext::IGNORED_GROUPS] ?? null)) {
+            $context[MapperContext::IGNORED_GROUPS] = (array) $context[MapperContext::IGNORED_GROUPS];
         }
 
         if (\array_key_exists(AbstractNormalizer::DEFAULT_CONSTRUCTOR_ARGUMENTS, $serializerContext) && is_iterable($serializerContext[AbstractNormalizer::DEFAULT_CONSTRUCTOR_ARGUMENTS])) {

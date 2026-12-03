@@ -61,6 +61,13 @@ final readonly class PropertyConditionsGenerator
                     $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->target->groups); // Target groups
                 }
 
+                // Ignored groups exclude the property whatever its groups come from, even the overridden ones
+                $conditions[] = $this->ignoredGroupsCheck($metadata->variableRegistry, array_values(array_unique([
+                    ...$propertyMetadata->groups ?? [],
+                    ...$propertyMetadata->source->groups ?? [],
+                    ...$propertyMetadata->target->groups ?? [],
+                ])));
+
                 $conditions[] = $this->noGroupsCheck($metadata, $propertyMetadata);
             }
 
@@ -205,6 +212,36 @@ final readonly class PropertyConditionsGenerator
                 new Arg(
                     new Expr\BinaryOp\Coalesce(
                         new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::GROUPS)),
+                        new Expr\Array_()
+                    )
+                ),
+                new Arg(new Expr\Array_(array_map(static function (string $group) {
+                    return create_expr_array_item(new Scalar\String_($group));
+                }, $groups))),
+            ])
+        );
+    }
+
+    /**
+     * When there is groups associated we check that none of them is ignored by the context.
+     *
+     * ```php
+     * !array_intersect($context[MapperContext::IGNORED_GROUPS] ?? [], ['group1', 'group2'])
+     * ```
+     *
+     * @param string[]|null $groups
+     */
+    private function ignoredGroupsCheck(VariableRegistry $variableRegistry, ?array $groups = []): ?Expr
+    {
+        if (!$groups) {
+            return null;
+        }
+
+        return new Expr\BooleanNot(
+            new Expr\FuncCall(new Name('array_intersect'), [
+                new Arg(
+                    new Expr\BinaryOp\Coalesce(
+                        new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::IGNORED_GROUPS)),
                         new Expr\Array_()
                     )
                 ),

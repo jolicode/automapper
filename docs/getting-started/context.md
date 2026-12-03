@@ -22,6 +22,18 @@ In this case only properties that have been flagged with the `read` group will b
 > [!WARNING]
 > Groups are checked on both the source and target objects, both must have one of the groups from the context to be mapped.
 
+### Ignored groups
+
+Ignored groups exclude the properties belonging to at least one of the given groups, whichever groups are allowed.
+
+```php
+$source = new User();
+$target = $autoMapper->map($source, UserDTO::class, ['groups' => ['read'], 'ignored_groups' => ['internal']]);
+```
+
+In this case a property flagged with both the `read` and `internal` groups will not be mapped. All the groups of a
+property are checked, including the serializer `#[Groups]` overridden by the `groups` argument of `#[MapTo]` or `#[MapFrom]`. When used through the
+Symfony Serializer, the `AbstractNormalizer::IGNORED_GROUPS` option is supported.
 
 ### Allowed attributes
 
