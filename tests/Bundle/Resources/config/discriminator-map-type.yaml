@@ -1,0 +1,7 @@
+# Only loaded on Symfony >= 8.2: the child classes are services, so their #[DiscriminatorMapType] is discovered
+services:
+  _defaults:
+    autoconfigure: true
+
+  AutoMapper\Tests\Bundle\Resources\App\DiscriminatorMapType\:
+    resource: '../App/DiscriminatorMapType/*'

@@ -5,4 +5,4 @@ services:
 
   AutoMapper\Tests\Bundle\Resources\App\:
     resource: '../App/*'
-    exclude: '../App/{Entity,AppKernel.php}'
+    exclude: '../App/{Entity,DiscriminatorMapType,AppKernel.php}'

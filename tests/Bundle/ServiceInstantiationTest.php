@@ -14,6 +14,9 @@ use AutoMapper\Metadata\TargetPropertyMetadata;
 use AutoMapper\Symfony\Bundle\CacheWarmup\CacheWarmer;
 use AutoMapper\Symfony\Bundle\DataCollector\MetadataCollector;
 use AutoMapper\Tests\Bundle\Resources\App\AppKernel;
+use AutoMapper\Tests\Bundle\Resources\App\DiscriminatorMapType\Bike;
+use AutoMapper\Tests\Bundle\Resources\App\DiscriminatorMapType\Car;
+use AutoMapper\Tests\Bundle\Resources\App\DiscriminatorMapType\Vehicle;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\Address;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\AddressDTO;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\ClassWithMapToContextAttribute;
@@ -40,6 +43,7 @@ use Symfony\Component\JsonStreamer\StreamReaderInterface;
 use Symfony\Component\JsonStreamer\StreamWriterInterface;
 use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
 use Symfony\Component\ObjectMapper\ObjectMapperInterface;
+use Symfony\Component\Serializer\Attribute\DiscriminatorMapType;
 use Symfony\Component\TypeInfo\Type;
 
 class ServiceInstantiationTest extends WebTestCase
@@ -122,6 +126,23 @@ class ServiceInstantiationTest extends WebTestCase
 
         $pet = $autoMapper->map($data, Resources\App\Entity\Pet::class);
         self::assertInstanceOf(Resources\App\Entity\Cat::class, $pet);
+    }
+
+    public function testDiscriminatorMapType(): void
+    {
+        if (!class_exists(DiscriminatorMapType::class)) {
+            self::markTestSkipped('The #[DiscriminatorMapType] attribute requires Symfony 8.2.');
+        }
+
+        static::bootKernel();
+        $autoMapper = static::$kernel->getContainer()->get(AutoMapperInterface::class);
+
+        $vehicle = $autoMapper->map(['kind' => 'bike', 'wheels' => 3], Vehicle::class);
+        self::assertInstanceOf(Bike::class, $vehicle);
+        self::assertSame(3, $vehicle->wheels);
+
+        self::assertInstanceOf(Car::class, $autoMapper->map(['kind' => 'car'], Vehicle::class));
+        self::assertSame(['kind' => 'car', 'wheels' => 4], $autoMapper->map(new Car(), 'array'));
     }
 
     public function testItCanMapEnums(): void
