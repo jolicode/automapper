@@ -45,6 +45,13 @@ final class JsonStreamReader implements StreamReaderInterface
          * AutoMapper; everything else is delegated to the underlying Symfony reader.
          */
         private readonly ?MetadataRegistry $onlyMetadataRegistry = null,
+        /**
+         * Classes of the custom value objects, which have a Symfony value object transformer: like
+         * the built-in ones, they are delegated to the underlying Symfony reader.
+         *
+         * @var list<class-string>
+         */
+        private readonly array $valueObjectClasses = [],
     ) {
     }
 
@@ -128,6 +135,12 @@ final class JsonStreamReader implements StreamReaderInterface
 
         if (ValueObjectTypes::isUnsupported($className)) {
             return null;
+        }
+
+        foreach ($this->valueObjectClasses as $valueObjectClass) {
+            if (is_a($className, $valueObjectClass, true)) {
+                return null;
+            }
         }
 
         // Registry aware: without a registered mapper for this class, let the Symfony reader do it.

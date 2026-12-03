@@ -36,6 +36,13 @@ final class JsonStreamWriter implements StreamWriterInterface
          * AutoMapper; everything else is delegated to the underlying Symfony writer.
          */
         private readonly ?MetadataRegistry $onlyMetadataRegistry = null,
+        /**
+         * Classes of the custom value objects, which have a Symfony value object transformer: like
+         * the built-in ones, they are delegated to the underlying Symfony writer.
+         *
+         * @var list<class-string>
+         */
+        private readonly array $valueObjectClasses = [],
     ) {
     }
 
@@ -193,6 +200,12 @@ final class JsonStreamWriter implements StreamWriterInterface
 
         if (ValueObjectTypes::isUnsupported($className)) {
             return null;
+        }
+
+        foreach ($this->valueObjectClasses as $valueObjectClass) {
+            if (is_a($className, $valueObjectClass, true)) {
+                return null;
+            }
         }
 
         return $className;
