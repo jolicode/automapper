@@ -6,6 +6,7 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use AutoMapper\Event\GenerateMapperEvent;
 use AutoMapper\Event\PropertyMetadataEvent;
+use AutoMapper\Configuration;
 use AutoMapper\EventListener\Symfony\ClassDiscriminatorListener;
 use AutoMapper\EventListener\Symfony\NameConverterListener;
 use AutoMapper\EventListener\Symfony\SerializerGroupListener;
@@ -29,7 +30,7 @@ return static function (ContainerConfigurator $container) {
             ->tag('kernel.event_listener', ['event' => PropertyMetadataEvent::class, 'priority' => -64])
 
         ->set(ClassDiscriminatorListener::class)
-            ->args([service('automapper.mapping.class_discriminator_from_class_metadata')])
+            ->args([service('automapper.mapping.class_discriminator_from_class_metadata'), service(Configuration::class)])
             ->tag('kernel.event_listener', ['event' => GenerateMapperEvent::class, 'priority' => -64])
 
         ->set('automapper.mapping.class_discriminator_from_class_metadata', ClassDiscriminatorFromClassMetadata::class)

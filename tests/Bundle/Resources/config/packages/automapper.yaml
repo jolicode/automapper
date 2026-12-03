@@ -13,6 +13,7 @@ automapper:
   name_converter: AutoMapper\Tests\Bundle\Resources\App\Service\IdNameConverter
   map_private_properties: false
   check_attributes: false
+  discriminator_type_from_object: false
   mapping:
     paths:
       - '%kernel.project_dir%/App/Api/Entity'

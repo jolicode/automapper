@@ -8,6 +8,12 @@ use AutoMapper\Loader\FileReloadStrategy;
 
 final readonly class Configuration
 {
+    /**
+     * When several types of a serializer discriminator map share the class of the source object, write the type held
+     * by the discriminator property of the object, instead of the first type of the class.
+     */
+    public bool $discriminatorTypeFromObject;
+
     public function __construct(
         /**
          * Class prefix used to prefix the class name of the generated mappers.
@@ -62,6 +68,13 @@ final readonly class Configuration
          * Make mapper group aware, configure this to false when there is no groups behavior in your mapping, saving a lot of times.
          */
         public bool $groupChecking = true,
+        ?bool $discriminatorTypeFromObject = null,
     ) {
+        if (null === $discriminatorTypeFromObject) {
+            trigger_deprecation('jolicode/automapper', '10.4', 'Not setting the "%s" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', 'discriminatorTypeFromObject');
+            $discriminatorTypeFromObject = false;
+        }
+
+        $this->discriminatorTypeFromObject = $discriminatorTypeFromObject;
     }
 }

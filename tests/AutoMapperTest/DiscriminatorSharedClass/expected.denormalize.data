@@ -1,0 +1,11 @@
+AutoMapper\Tests\AutoMapperTest\DiscriminatorSharedClass\Owner {
+  +pets: [
+    AutoMapper\Tests\AutoMapperTest\DiscriminatorSharedClass\Cat {
+      +name: "Felix"
+      -type: "kitten"
+    }
+    AutoMapper\Tests\AutoMapperTest\DiscriminatorSharedClass\Dog {
+      +name: "Rex"
+    }
+  ]
+}

@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace AutoMapper\Tests\ObjectMapper;
 
+use AutoMapper\AutoMapper;
+use AutoMapper\Configuration;
 use AutoMapper\ObjectMapper\ObjectMapper;
 use AutoMapper\Tests\AutoMapperBuilder;
 use AutoMapper\Tests\AutoMapperTestCase;
@@ -321,7 +323,7 @@ final class ObjectMapperTest extends AutoMapperTestCase
 
         $metadata = $this->createMock(ObjectMapperMetadataFactoryInterface::class);
         $metadata->expects($this->once())->method('create')->with($u)->willReturn([new Mapping(target: \stdClass::class, transform: static fn () => 'str')]);
-        $mapper = new ObjectMapper(metadataFactory: $metadata);
+        $mapper = new ObjectMapper(metadataFactory: $metadata, autoMapper: AutoMapper::create(new Configuration(discriminatorTypeFromObject: false)));
         $mapper->map($u);
     }
 
@@ -335,7 +337,7 @@ final class ObjectMapperTest extends AutoMapperTestCase
 
         $metadata = $this->createMock(ObjectMapperMetadataFactoryInterface::class);
         $metadata->expects($this->once())->method('create')->with($u)->willReturn([new Mapping(target: ClassWithoutTarget::class, transform: static fn () => new \stdClass())]);
-        $mapper = new ObjectMapper(metadataFactory: $metadata);
+        $mapper = new ObjectMapper(metadataFactory: $metadata, autoMapper: AutoMapper::create(new Configuration(discriminatorTypeFromObject: false)));
         $mapper->map($u);
     }
 
@@ -411,7 +413,7 @@ final class ObjectMapperTest extends AutoMapperTestCase
      */
     public static function objectMapperProvider(): iterable
     {
-        yield [new ObjectMapper()];
+        yield [new ObjectMapper(autoMapper: AutoMapper::create(new Configuration(discriminatorTypeFromObject: false)))];
     }
 
     public function testMapInitializesLazyObject(): void

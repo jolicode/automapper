@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AutoMapper\EventListener\Symfony;
 
+use AutoMapper\Configuration;
 use AutoMapper\Event\GenerateMapperEvent;
 use AutoMapper\Event\PropertyMetadataEvent;
 use AutoMapper\Event\SourcePropertyMetadata;
 use AutoMapper\Event\TargetPropertyMetadata;
 use AutoMapper\Metadata\Discriminator;
+use AutoMapper\Transformer\DiscriminatorTypeTransformer;
 use AutoMapper\Transformer\FixedValueTransformer;
 use Symfony\Component\Serializer\Mapping\ClassDiscriminatorMapping;
 use Symfony\Component\Serializer\Mapping\ClassDiscriminatorResolverInterface;
@@ -20,6 +22,7 @@ final readonly class ClassDiscriminatorListener
 {
     public function __construct(
         private ClassDiscriminatorResolverInterface $classDiscriminator,
+        private Configuration $configuration,
     ) {
     }
 
@@ -29,14 +32,11 @@ final readonly class ClassDiscriminatorListener
         $classDiscriminatorMappingTarget = $this->getMappingForClass($event->mapperMetadata->target);
 
         if ($classDiscriminatorMappingSource) {
-            $sourceType = null;
-
-            foreach ($classDiscriminatorMappingSource->getTypesMapping() as $type => $class) {
-                if ($class === $event->mapperMetadata->source) {
-                    $sourceType = $type;
-                    break;
-                }
-            }
+            $sourceTypes = array_keys(array_filter(
+                $classDiscriminatorMappingSource->getTypesMapping(),
+                static fn (mixed $class) => $class === $event->mapperMetadata->source,
+            ));
+            $sourceType = $sourceTypes[0] ?? null;
 
             if (null === $sourceType) {
                 // It means the source is a parent class or interface of the mapped types
@@ -54,7 +54,12 @@ final readonly class ClassDiscriminatorListener
                 mapperMetadata: $event->mapperMetadata,
                 source: $sourceProperty,
                 target: $targetProperty,
-                transformer: $sourceType ? new FixedValueTransformer($sourceType) : null,
+                transformer: match (true) {
+                    null === $sourceType => null,
+                    // Several types map to the source class, the type carried by the object picks one of them
+                    \count($sourceTypes) > 1 && $this->configuration->discriminatorTypeFromObject => new DiscriminatorTypeTransformer($property, array_map(strval(...), $sourceTypes), $sourceType),
+                    default => new FixedValueTransformer($sourceType),
+                },
             );
         }
 

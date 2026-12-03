@@ -21,6 +21,7 @@ $configuration = new Configuration(
     reloadStrategy: \AutoMapper\Loader\FileReloadStrategy::ON_CHANGE,
     allowExtraProperties: false,
     extractTypesFromGetter: false,
+    discriminatorTypeFromObject: false,
 );
 $autoMapper = AutoMapper::create(configuration: $configuration);
 ```
@@ -98,3 +99,12 @@ the source or the target implements the `ArrayAccess` interface.
 When set to true, the generated mappers will used the return type of the getters to determine the type of the property
 even when writing to the property. This can be useful with covariance when the getter return a more specific type than the
 setter.
+
+* `discriminatorTypeFromObject` (default: `false`, will be `true` in 11.0)
+
+When several types of a serializer `#[DiscriminatorMap]` map to the class of the source object, the type held by the
+discriminator property of the object is written, like the Symfony Serializer does since 8.2. The property is read by
+reflection, whatever its visibility. When the value is not one of the types of the class, or when this option is
+`false`, the first type of the class is written.
+
+Not setting this option is deprecated: set it explicitly to `true` to opt in, or to `false` to keep the current behavior.
