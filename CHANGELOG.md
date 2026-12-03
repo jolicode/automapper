@@ -51,7 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Find the target of the object mapper from the `#[Map(source: ...)]` attribute of the target class
   (Symfony 8.1 reverse class map) in the bundle
 - Pass the `#[Map]` attribute being applied to the ObjectMapper transforms implementing
-  `MappingAwareTransformCallableInterface` (Symfony 8.2), and the target object to the property transforms
+  `MappingAwareTransformCallableInterface` (Symfony 8.2)
 
 ### Fixed
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias
@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Symfony, instead of applying their transform
 - Inject the object mapper into the ObjectMapper transforms implementing `ObjectMapperAwareInterface`, so
   `MapCollection` maps its items with the AutoMapper
+- ObjectMapper property transforms now receive the target object instead of `null`, like Symfony
 
 ## [10.3.0] - 2026-09-16
 
