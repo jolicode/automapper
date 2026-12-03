@@ -41,4 +41,22 @@ class DefaultOptionsTest extends AutoMapperTestCase
         $read = $reader->read('{"dateTime":"2024"}', Type::object(HasDateTimeImmutable::class), [MapperContext::DATETIME_FORMAT => 'Y']);
         self::assertSame('2024', $read->dateTime->format('Y'));
     }
+
+    public function testCallTimeOptionsWinWhateverTheirNaming(): void
+    {
+        $autoMapper = AutoMapperBuilder::buildAutoMapper(classPrefix: 'JsonStreamerDefaultOptionsNaming_');
+        $object = HasDateTimeImmutable::create();
+        $type = Type::object(HasDateTimeImmutable::class);
+
+        // AutoMapper key as default, Symfony key at call time
+        $writer = new JsonStreamWriter($autoMapper, FallbackJsonStreamWriter::create(), defaultOptions: [MapperContext::DATETIME_FORMAT => 'Y-m-d']);
+        self::assertSame('2024', json_decode((string) $writer->write($object, $type, ['date_time_format' => 'Y']), true)['dateTime']);
+
+        // Symfony key as default, AutoMapper key at call time
+        $writer = new JsonStreamWriter($autoMapper, FallbackJsonStreamWriter::create(), defaultOptions: ['date_time_format' => 'Y-m-d']);
+        self::assertSame('2024', json_decode((string) $writer->write($object, $type, [MapperContext::DATETIME_FORMAT => 'Y']), true)['dateTime']);
+
+        // Symfony key as default only
+        self::assertSame('2024-01-01', json_decode((string) $writer->write($object, $type), true)['dateTime']);
+    }
 }

@@ -58,6 +58,8 @@ final class JsonStreamWriter implements StreamWriterInterface
         Type $type,
         array $options = [],
     ): \Traversable&\Stringable {
+        // the call-time options are translated before the default ones, so they always take precedence
+        $mapperContext = JsonStreamerOptions::toMapperContext($options, $this->defaultOptions);
         $options += $this->defaultOptions;
         $unwrapped = $this->unwrap($type);
 
@@ -68,7 +70,7 @@ final class JsonStreamWriter implements StreamWriterInterface
                 /** @var iterable<mixed> $data */
                 $isList = $unwrapped->isList();
 
-                return $this->wrap(fn (): \Generator => $this->collectionChunks($data, $className, JsonStreamerOptions::toMapperContext($options), $isList));
+                return $this->wrap(fn (): \Generator => $this->collectionChunks($data, $className, $mapperContext, $isList));
             }
         }
 
@@ -77,7 +79,7 @@ final class JsonStreamWriter implements StreamWriterInterface
             && $this->ownedClassName($unwrapped) === $data::class
             && ($mapper = $this->jsonMapper($data::class)) !== null
         ) {
-            $context = JsonStreamerOptions::toMapperContext($options);
+            $context = $mapperContext;
 
             return $this->wrap(static fn (): iterable => $mapper->map($data, $context) ?? []);
         }
