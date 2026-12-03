@@ -703,7 +703,7 @@ class AutoMapperTest extends AutoMapperTestCase
             }
         };
 
-        $autoMapper = AutoMapper::create(new Configuration(classPrefix: 'Mapper2_', discriminatorTypeFromObject: false), nameConverter: $nameConverter);
+        $autoMapper = AutoMapper::create(new Configuration(classPrefix: 'Mapper2_', discriminatorTypeFromObject: false, unionTriesEachClass: false), nameConverter: $nameConverter);
         $user = new Fixtures\User(1, 'yolo', '13');
 
         $userArray = $autoMapper->map($user, 'array');
@@ -754,7 +754,7 @@ class AutoMapperTest extends AutoMapperTestCase
     {
         $this->expectException(InvalidMappingException::class);
 
-        $automapper = AutoMapper::create(new Configuration(autoRegister: false, classPrefix: 'NoAutoRegister_', discriminatorTypeFromObject: false));
+        $automapper = AutoMapper::create(new Configuration(autoRegister: false, classPrefix: 'NoAutoRegister_', discriminatorTypeFromObject: false, unionTriesEachClass: false));
         $automapper->getMapper(Fixtures\User::class, Fixtures\UserDTO::class);
     }
 
@@ -762,7 +762,7 @@ class AutoMapperTest extends AutoMapperTestCase
     {
         $this->expectException(\TypeError::class);
 
-        $automapper = AutoMapper::create(new Configuration(strictTypes: true, classPrefix: 'StrictTypes_', discriminatorTypeFromObject: false));
+        $automapper = AutoMapper::create(new Configuration(strictTypes: true, classPrefix: 'StrictTypes_', discriminatorTypeFromObject: false, unionTriesEachClass: false));
         $data = ['foo' => 1.1];
         $automapper->map($data, IntDTO::class);
     }
@@ -771,7 +771,7 @@ class AutoMapperTest extends AutoMapperTestCase
     {
         $this->expectException(\TypeError::class);
 
-        $automapper = AutoMapper::create(new Configuration(strictTypes: false, classPrefix: 'StrictTypesFromMapper_', discriminatorTypeFromObject: false));
+        $automapper = AutoMapper::create(new Configuration(strictTypes: false, classPrefix: 'StrictTypesFromMapper_', discriminatorTypeFromObject: false, unionTriesEachClass: false));
         $data = ['foo' => 1.1];
         $automapper->map($data, Fixtures\IntDTOWithMapper::class);
     }

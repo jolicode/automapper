@@ -1,0 +1,10 @@
+AutoMapper\Tests\AutoMapperTest\ArrayOfUnionDenormalization\StringKeyedArrayOfUnionContainer {
+  +items: [
+    "first" => AutoMapper\Tests\AutoMapperTest\ArrayOfUnionDenormalization\Foo {
+      +foo: true
+    }
+    "second" => AutoMapper\Tests\AutoMapperTest\ArrayOfUnionDenormalization\Bar {
+      +bar: true
+    }
+  ]
+}

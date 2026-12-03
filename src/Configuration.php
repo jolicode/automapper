@@ -14,6 +14,12 @@ final readonly class Configuration
      */
     public bool $discriminatorTypeFromObject;
 
+    /**
+     * When an array is mapped into a union of classes, try each class in order and use the first one whose constructor
+     * arguments are present in the array, instead of always using the same class.
+     */
+    public bool $unionTriesEachClass;
+
     public function __construct(
         /**
          * Class prefix used to prefix the class name of the generated mappers.
@@ -69,6 +75,7 @@ final readonly class Configuration
          */
         public bool $groupChecking = true,
         ?bool $discriminatorTypeFromObject = null,
+        ?bool $unionTriesEachClass = null,
     ) {
         if (null === $discriminatorTypeFromObject) {
             trigger_deprecation('jolicode/automapper', '10.4', 'Not setting the "%s" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', 'discriminatorTypeFromObject');
@@ -76,5 +83,12 @@ final readonly class Configuration
         }
 
         $this->discriminatorTypeFromObject = $discriminatorTypeFromObject;
+
+        if (null === $unionTriesEachClass) {
+            trigger_deprecation('jolicode/automapper', '10.4', 'Not setting the "%s" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', 'unionTriesEachClass');
+            $unionTriesEachClass = false;
+        }
+
+        $this->unionTriesEachClass = $unionTriesEachClass;
     }
 }

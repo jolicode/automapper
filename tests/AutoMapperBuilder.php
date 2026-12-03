@@ -33,6 +33,7 @@ class AutoMapperBuilder
         array $extraServices = [],
         bool $discriminatorTypeFromObject = false,
         ?ClassMetadataFactoryInterface $classMetadataFactory = null,
+        bool $unionTriesEachClass = false,
     ): AutoMapper {
         $skipCacheRemove = $_SERVER['SKIP_CACHE_REMOVE'] ?? false;
 
@@ -48,6 +49,7 @@ class AutoMapperBuilder
             mapPrivateProperties: $mapPrivatePropertiesAndMethod,
             allowReadOnlyTargetToPopulate: $allowReadOnlyTargetToPopulate,
             discriminatorTypeFromObject: $discriminatorTypeFromObject,
+            unionTriesEachClass: $unionTriesEachClass,
         );
 
         return AutoMapper::create(

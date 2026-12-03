@@ -39,7 +39,7 @@ class MetadataFactoryTest extends AutoMapperTestCase
     {
         parent::setUp();
 
-        $configuration = new Configuration(discriminatorTypeFromObject: false);
+        $configuration = new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false);
 
         $reflectionExtractor = new ReflectionExtractor(null, null, null, true, ReflectionExtractor::ALLOW_PUBLIC | ReflectionExtractor::ALLOW_PROTECTED | ReflectionExtractor::ALLOW_PRIVATE);
 
@@ -114,7 +114,7 @@ class MetadataFactoryTest extends AutoMapperTestCase
 
     public function testResolve(): void
     {
-        $registry = new MetadataRegistry(new Configuration(discriminatorTypeFromObject: false));
+        $registry = new MetadataRegistry(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false));
         $registry->register(Fixtures\User::class, 'array');
 
         $this->factory->resolveAllMetadata($registry);

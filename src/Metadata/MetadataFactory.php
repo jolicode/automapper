@@ -412,7 +412,7 @@ final class MetadataFactory
             new MultipleTransformerFactory(),
             new NullableTransformerFactory(),
             new NullableTargetTransformerFactory(),
-            new UniqueTypeTransformerFactory(),
+            new UniqueTypeTransformerFactory($configuration),
             new DateTimeTransformerFactory(),
             new NumberTransformerFactory(),
             new DateIntervalTransformerFactory(),
