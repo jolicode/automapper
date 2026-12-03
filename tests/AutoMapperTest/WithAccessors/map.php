@@ -76,4 +76,10 @@ return (static function () {
     yield 'object-to-array' => $autoMapper->map($user, 'array');
 
     yield 'object-to-object' => $autoMapper->map($user, UserDto::class);
+
+    $existing = new User();
+    $existing->tag('old');
+    $existing->calls = [];
+
+    yield 'array-to-existing-object' => $autoMapper->map(['tags' => ['new']], $existing);
 })();

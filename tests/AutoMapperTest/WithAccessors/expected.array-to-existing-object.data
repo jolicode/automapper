@@ -1,0 +1,10 @@
+AutoMapper\Tests\AutoMapperTest\WithAccessors\User {
+  -name: ""
+  -tags: [
+    "new"
+  ]
+  +calls: [
+    "untag"
+    "tag"
+  ]
+}
