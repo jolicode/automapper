@@ -6,6 +6,7 @@ namespace AutoMapper\Tests\AutoMapperTest\GenericTemplateInheritance;
 
 use AutoMapper\Tests\AutoMapperBuilder;
 use PHPUnit\Framework\Assert;
+use Symfony\Component\PropertyInfo\PropertyNameExtractorInterface;
 use Symfony\Component\TypeInfo\TypeContext\TypeContext;
 
 class Circle
@@ -108,6 +109,12 @@ class CircleBoxDto
 return (static function () {
     if (!property_exists(TypeContext::class, 'inheritedTemplateTypes')) {
         Assert::markTestSkipped('Resolving templates from @extends, @implements and @use requires symfony/type-info >= 8.2.');
+    }
+
+    // PropertyNameExtractorInterface marks symfony/property-info 8.2, which also makes PhpStanExtractor
+    // resolve inherited templates on accessors and inherit PHPDoc types from parent classes
+    if (!interface_exists(PropertyNameExtractorInterface::class)) {
+        Assert::markTestSkipped('Resolving templates from @extends, @implements and @use requires symfony/property-info >= 8.2.');
     }
 
     $autoMapper = AutoMapperBuilder::buildAutoMapper();
