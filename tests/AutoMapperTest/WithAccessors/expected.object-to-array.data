@@ -1,0 +1,10 @@
+[
+  "calls" => [
+    "assignName"
+    "tag"
+  ]
+  "name" => "John"
+  "tags" => [
+    "admin"
+  ]
+]
