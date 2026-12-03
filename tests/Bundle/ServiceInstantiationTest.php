@@ -26,6 +26,8 @@ use AutoMapper\Tests\Bundle\Resources\App\Entity\FooMapTo;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\SomeEnum;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\User;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\UserDTO;
+use AutoMapper\Tests\Bundle\Resources\App\ObjectMapper\ReverseMapSource;
+use AutoMapper\Tests\Bundle\Resources\App\ObjectMapper\ReverseMapTarget;
 use AutoMapper\Tests\Fixtures\JsonStreamer\Invoice;
 use AutoMapper\Tests\Fixtures\JsonStreamer\Money;
 use AutoMapper\Tests\ObjectMapper\Fixtures\A;
@@ -42,6 +44,7 @@ use Symfony\Component\JsonStreamer\JsonStreamWriter as SymfonyJsonStreamWriter;
 use Symfony\Component\JsonStreamer\StreamReaderInterface;
 use Symfony\Component\JsonStreamer\StreamWriterInterface;
 use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
+use Symfony\Component\ObjectMapper\Metadata\ReverseClassObjectMapperMetadataFactory;
 use Symfony\Component\ObjectMapper\ObjectMapperInterface;
 use Symfony\Component\Serializer\Attribute\DiscriminatorMapType;
 use Symfony\Component\TypeInfo\Type;
@@ -355,6 +358,22 @@ class ServiceInstantiationTest extends WebTestCase
         $b->relation = $d;
         $b->relationNotMapped = $d;
         yield [$b, [$a]];
+    }
+
+    public function testObjectMapperFindsTheTargetFromTheReverseClassMap(): void
+    {
+        if (!class_exists(ReverseClassObjectMapperMetadataFactory::class)) {
+            $this->markTestSkipped('The reverse class map requires symfony/object-mapper 8.1 or higher.');
+        }
+
+        static::bootKernel();
+        $mapper = static::$kernel->getContainer()->get(ObjectMapperInterface::class);
+
+        $target = $mapper->map(new ReverseMapSource('foo', 'bar'));
+
+        $this->assertInstanceOf(ReverseMapTarget::class, $target);
+        $this->assertSame('foo', $target->name);
+        $this->assertSame('bar', $target->summary);
     }
 
     public function testJsonStreamerUsesTheAutoMapperImplementation(): void
