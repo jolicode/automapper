@@ -32,9 +32,16 @@ final readonly class MergeIntoPropertyTransformer implements TransformerInterfac
 
     public function transform(Expr $input, Expr $target, PropertyMetadata $propertyMapping, UniqueVariableScope $uniqueVariableScope, Expr $source, ?Expr $existingValue = null): array
     {
-        $existingValue = new Expr\ConstFetch(new Name('null'));
-
-        if (null !== $propertyMapping->target->readAccessor) {
+        if (null !== $existingValue) {
+            // the value already computed, like a constructor argument: $existingValue instanceof Target ? $existingValue : null
+            $existingValue = new Expr\Ternary(
+                new Expr\Instanceof_($existingValue, new Name\FullyQualified($this->target)),
+                $existingValue,
+                new Expr\ConstFetch(new Name('null'))
+            );
+        } elseif (null === $propertyMapping->target->readAccessor) {
+            $existingValue = new Expr\ConstFetch(new Name('null'));
+        } else {
             // ($isDefined ? $result->property : null) instanceof Target ? $result->property : null
             $readExpression = $propertyMapping->target->readAccessor->getExpression($target);
             $isDefined = $propertyMapping->target->readAccessor->getIsDefinedExpression($target);

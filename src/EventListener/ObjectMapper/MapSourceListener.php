@@ -167,6 +167,14 @@ final readonly class MapSourceListener extends MapListener
         }
 
         $properties = [];
+        $preservedProperties = [];
+
+        // the values given to the constructor of the target win over the merged ones
+        foreach ($targetReflectionClass->getConstructor()?->getParameters() ?? [] as $parameter) {
+            if ($targetReflectionClass->hasProperty($parameter->getName()) && !$targetReflectionClass->getProperty($parameter->getName())->isStatic()) {
+                $preservedProperties[] = $parameter->getName();
+            }
+        }
 
         foreach ($sourceReflectionClass->getProperties() as $property) {
             if ($property->isStatic() || $property->getAttributes(Map::class) || $targetReflectionClass->hasProperty($property->getName())) {
@@ -189,7 +197,7 @@ final readonly class MapSourceListener extends MapListener
                         $event->mapperMetadata,
                         new SourcePropertyMetadata($property->getName()),
                         new TargetPropertyMetadata($property->getName(), writeMutator: new DiscardWriteMutator()),
-                        transformer: new MergeIntoTargetTransformer($nestedClass, $targetReflectionClass->getName()),
+                        transformer: new MergeIntoTargetTransformer($nestedClass, $targetReflectionClass->getName(), $preservedProperties),
                         isFromObjectMapper: true,
                     );
 

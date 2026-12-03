@@ -261,6 +261,10 @@ final readonly class CreateTargetStatementsGenerator
                 $propertyStatements = $this->constructorArgumentWithoutSource($assignVar, $metadata, $constructorParameter);
             }
 
+            if (null !== $propertyMetadata) {
+                $propertyStatements = [...$propertyStatements, ...$this->otherConstructorArguments($assignVar, $metadata, $propertyMetadata)];
+            }
+
             $createObjectStatements = [...$createObjectStatements, ...$propertyStatements];
         }
 
@@ -299,6 +303,51 @@ final readonly class CreateTargetStatementsGenerator
         );
 
         return $createObjectStatements;
+    }
+
+    /**
+     * Several properties can write the same constructor argument (repeated ObjectMapper #[Map] attributes): they are
+     * mapped in their order, each one receiving the value computed by the previous ones.
+     *
+     * ```php
+     * if ($value is defined) {
+     *     $constructarg['param'] = transformation of value, with $constructarg['param'] ?? null as the existing value
+     * }
+     * ```
+     *
+     * @return Stmt[]
+     */
+    private function otherConstructorArguments(Expr\ArrayDimFetch|Expr\Variable $assignVar, GeneratorMetadata $metadata, PropertyMetadata $firstPropertyMetadata): array
+    {
+        $variableRegistry = $metadata->variableRegistry;
+        $statements = [];
+
+        foreach ($metadata->propertiesMetadata as $propertyMetadata) {
+            if ($propertyMetadata === $firstPropertyMetadata || $propertyMetadata->ignored || $propertyMetadata->target->parameterInConstructor !== $firstPropertyMetadata->target->parameterInConstructor) {
+                continue;
+            }
+
+            $fieldValueExpr = $propertyMetadata->source->accessor?->getExpression($variableRegistry->getSourceInput());
+
+            if (null === $fieldValueExpr) {
+                continue;
+            }
+
+            [$output, $propStatements] = $propertyMetadata->transformer->transform(
+                $fieldValueExpr,
+                $assignVar,
+                $propertyMetadata,
+                $variableRegistry->getUniqueVariableScope(),
+                $variableRegistry->getSourceInput(),
+                new Expr\BinaryOp\Coalesce($assignVar, new Expr\ConstFetch(new Name('null'))),
+            );
+            $propStatements = [...$propStatements, new Stmt\Expression(new Expr\Assign($assignVar, $output))];
+            $conditionDefined = $propertyMetadata->source->accessor->getIsDefinedExpression($variableRegistry->getSourceInput());
+
+            $statements = [...$statements, ...(null === $conditionDefined ? $propStatements : [new Stmt\If_($conditionDefined, ['stmts' => $propStatements])])];
+        }
+
+        return $statements;
     }
 
     /**
