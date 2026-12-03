@@ -19,6 +19,11 @@ class Provider
         public readonly bool $isFromObjectMapper = false,
         /** the #[Map] attribute declaring the transform, when the provider is from the ObjectMapper */
         public readonly ?Reference $reference = null,
+        /**
+         * Whether the ObjectMapper transform is declared on the source class, it then receives the source object as
+         * value instead of the target object.
+         */
+        public readonly bool $isFromObjectMapperSource = false,
     ) {
     }
 }

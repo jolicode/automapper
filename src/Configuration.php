@@ -20,6 +20,11 @@ final readonly class Configuration
      */
     public bool $unionTriesEachClass;
 
+    /**
+     * @see self::__construct()
+     */
+    public ?bool $objectMapperNestedTransformReceivesSource;
+
     public function __construct(
         /**
          * Class prefix used to prefix the class name of the generated mappers.
@@ -76,6 +81,14 @@ final readonly class Configuration
         public bool $groupChecking = true,
         ?bool $discriminatorTypeFromObject = null,
         ?bool $unionTriesEachClass = null,
+        /*
+         * Like the Symfony ObjectMapper, give to the class-level ObjectMapper transform of a nested object this nested
+         * object as value, with the parent source and the parent target, instead of a new target instance, the nested
+         * object and null.
+         *
+         * Not setting it is deprecated, it defaults to false and will default to true in 11.0.
+         */
+        ?bool $objectMapperNestedTransformReceivesSource = null,
     ) {
         if (null === $discriminatorTypeFromObject) {
             trigger_deprecation('jolicode/automapper', '10.4', 'Not setting the "%s" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', 'discriminatorTypeFromObject');
@@ -90,5 +103,12 @@ final readonly class Configuration
         }
 
         $this->unionTriesEachClass = $unionTriesEachClass;
+
+        if (null === $objectMapperNestedTransformReceivesSource) {
+            trigger_deprecation('jolicode/automapper', '10.4', 'Not setting the "%s" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', 'objectMapperNestedTransformReceivesSource');
+            $objectMapperNestedTransformReceivesSource = false;
+        }
+
+        $this->objectMapperNestedTransformReceivesSource = $objectMapperNestedTransformReceivesSource;
     }
 }

@@ -117,11 +117,11 @@ final readonly class MapSourceListener extends MapListener
             $callableName = null;
 
             if (\is_callable($mapAttribute->transform, false, $callableName)) {
-                $event->provider = new Provider(Provider::TYPE_CALLABLE, $callableName, true, $mapAttributeReference);
+                $event->provider = new Provider(Provider::TYPE_CALLABLE, $callableName, true, $mapAttributeReference, true);
             }
 
             if (\is_string($mapAttribute->transform) && $this->serviceLocator->has($mapAttribute->transform)) {
-                $event->provider = new Provider(Provider::TYPE_SERVICE_CALLABLE, $mapAttribute->transform, true, $mapAttributeReference);
+                $event->provider = new Provider(Provider::TYPE_SERVICE_CALLABLE, $mapAttribute->transform, true, $mapAttributeReference, true);
             }
         }
 

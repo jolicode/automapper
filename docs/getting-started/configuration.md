@@ -23,6 +23,7 @@ $configuration = new Configuration(
     extractTypesFromGetter: false,
     discriminatorTypeFromObject: false,
     unionTriesEachClass: false,
+    objectMapperNestedTransformReceivesSource: true,
 );
 $autoMapper = AutoMapper::create(configuration: $configuration);
 ```
@@ -115,3 +116,11 @@ of the union is tried in order, and the first one whose constructor arguments ar
 this option is `false`, the same class of the union is always used. See [Property Type](../mapping/type.md#union-of-classes).
 
 Not setting this option is deprecated: set it explicitly to `true` to opt in, or to `false` to keep the current behavior.
+
+* `objectMapperNestedTransformReceivesSource` (default: `false`, will be `true` in 11.0)
+
+Only used with the [Object Mapper integration](../bundle/object-mapper.md). When set to true, the class-level `transform`
+of the `#[Map]` attribute of a nested object receives, like with the Symfony Object Mapper, this nested object as value,
+the parent source and the parent target. Otherwise, it receives a new target instance, the nested object and `null`.
+The transform of the root object always receives a new target instance, the source and `null`.
+Not setting this option is deprecated, set it explicitly.

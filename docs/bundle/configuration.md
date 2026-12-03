@@ -33,6 +33,7 @@ automapper:
   serializer_attributes: true
   api_platform: false
   object_mapper: false
+  object_mapper_nested_transform_receives_source: true
   name_converter: null
   mapping:
     paths:
@@ -97,6 +98,9 @@ indicate if we use the attribute of the symfony/serializer during the mapping, t
 inject extra data (json ld) in the mappers when we map a Resource class to or from an array.
 * `object_mapper` (default: `false`): A boolean which indicate if we use attributes from the symfony/object-mapper
 component to configure the mapping, and use AutoMapper as an implementation for `ObjectMapperInterface`
+* `object_mapper_nested_transform_receives_source` (default: `null`, which means `false` and is deprecated, will be `true`
+  in 11.0): Give to the class-level `transform` of the `#[Map]` attribute of a nested object this nested object, the parent
+  source and the parent target, like the Symfony Object Mapper, instead of a new target instance, the nested object and `null`;
 * `doctrine` (default: `false`): A boolean which indicate if we want to use service from doctrine to extract more 
     information about the classes, and use doctrine to fetch existing objects. It will use by default the `doctrine.orm.entity_manager`
     service if present, will then try to use the `doctrine_mongodb.odm.document_manager` service, or throw an exception if none of them
