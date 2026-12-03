@@ -17,6 +17,7 @@ automapper:
   map_private_properties: true
   allow_readonly_target_to_populate: false
   discriminator_type_from_object: false
+  union_tries_each_class: false
   remove_default_properties: true
   normalizer:
     enabled: false
@@ -66,6 +67,7 @@ automapper:
 * `allow_readonly_target_to_populate` (default: `false`): Will throw an exception if you use a readonly class as target
   to populate if set to `false`.
 * `discriminator_type_from_object` (default: `false`, will be `true` in 11.0): When several types of a discriminator map share the class of the source object, write the type held by the object instead of the first one. Not setting it is deprecated;
+* `union_tries_each_class` (default: `false`, will be `true` in 11.0): When an array is mapped into a union of classes, use the first class whose constructor arguments are present in the array instead of always the same class. Not setting it is deprecated;
 * `remove_default_properties` (default: `false`): Before 9.4 when renaming a property, the mapper would keep the old
   property name in the target object which resulted in a duplicated property, this option will remove the default properties 
   from the target object when mapping and will always be true in next major version, you should set it to `true` to avoid

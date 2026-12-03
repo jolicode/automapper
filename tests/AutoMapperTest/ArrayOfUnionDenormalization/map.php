@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AutoMapper\Tests\AutoMapperTest\ArrayOfUnionDenormalization;
 
+use AutoMapper\Exception\MissingConstructorArgumentsException;
 use AutoMapper\Tests\AutoMapperBuilder;
 
 class Foo
@@ -58,7 +59,7 @@ class StringKeyedArrayOfUnionContainer
 }
 
 return (static function () {
-    $autoMapper = AutoMapperBuilder::buildAutoMapper();
+    $autoMapper = AutoMapperBuilder::buildAutoMapper(unionTriesEachClass: true);
 
     yield 'union-foo' => $autoMapper->map(['fooOrBar' => ['foo' => true]], UnionContainer::class);
 
@@ -69,4 +70,15 @@ return (static function () {
     yield 'nullable' => $autoMapper->map(['items' => [['foo' => true], null, ['bar' => false]]], NullableArrayOfUnionContainer::class);
 
     yield 'string-keyed' => $autoMapper->map(['items' => ['first' => ['foo' => true], 'second' => ['bar' => true]]], StringKeyedArrayOfUnionContainer::class);
+
+    try {
+        $autoMapper->map(['fooOrBar' => ['baz' => true]], UnionContainer::class);
+    } catch (MissingConstructorArgumentsException $e) {
+        // The error of the first class tried is reported
+        yield 'no-class-matches' => $e->getMessage();
+    }
+
+    $autoMapper = AutoMapperBuilder::buildAutoMapper(classPrefix: 'UnionTriesEachClassDisabled_', unionTriesEachClass: false);
+
+    yield 'disabled' => $autoMapper->map(['fooOrBar' => ['foo' => true, 'bar' => true]], UnionContainer::class);
 })();

@@ -22,6 +22,7 @@ $configuration = new Configuration(
     allowExtraProperties: false,
     extractTypesFromGetter: false,
     discriminatorTypeFromObject: false,
+    unionTriesEachClass: false,
 );
 $autoMapper = AutoMapper::create(configuration: $configuration);
 ```
@@ -106,5 +107,11 @@ When several types of a serializer `#[DiscriminatorMap]` map to the class of the
 discriminator property of the object is written, like the Symfony Serializer does since 8.2. The property is read by
 reflection, whatever its visibility. When the value is not one of the types of the class, or when this option is
 `false`, the first type of the class is written.
+
+* `unionTriesEachClass` (default: `false`, will be `true` in 11.0)
+
+When an array is mapped into a property typed with a union of classes, like `Foo|Bar` or `array<Foo|Bar>`, each class
+of the union is tried in order, and the first one whose constructor arguments are present in the array is used. When
+this option is `false`, the same class of the union is always used. See [Property Type](../mapping/type.md#union-of-classes).
 
 Not setting this option is deprecated: set it explicitly to `true` to opt in, or to `false` to keep the current behavior.

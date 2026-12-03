@@ -43,6 +43,7 @@ use Symfony\Component\Uid\AbstractUid;
  *     map_private_properties: bool,
  *     allow_readonly_target_to_populate: bool,
  *     discriminator_type_from_object: bool|null,
+ *     union_tries_each_class: bool|null,
  *     normalizer: array{
  *         enabled: bool,
  *         only_registered_mapping: bool,
@@ -98,6 +99,7 @@ class AutoMapperExtension extends Extension
             ->setArgument('$mapPrivateProperties', $config['map_private_properties'])
             ->setArgument('$allowReadOnlyTargetToPopulate', $config['allow_readonly_target_to_populate'])
             ->setArgument('$discriminatorTypeFromObject', $config['discriminator_type_from_object'])
+            ->setArgument('$unionTriesEachClass', $config['union_tries_each_class'])
             ->setArgument('$reloadStrategy', $reloadStrategy = FileReloadStrategy::from($config['loader']['reload_strategy'] ?? (
                 $container->getParameter('kernel.debug') ? FileReloadStrategy::ALWAYS->value : FileReloadStrategy::NEVER->value
             )))

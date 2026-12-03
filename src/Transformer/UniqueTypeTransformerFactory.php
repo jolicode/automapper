@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AutoMapper\Transformer;
 
+use AutoMapper\Configuration;
 use AutoMapper\Metadata\MapperMetadata;
 use AutoMapper\Metadata\SourcePropertyMetadata;
 use AutoMapper\Metadata\TargetPropertyMetadata;
@@ -20,6 +21,11 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
 final class UniqueTypeTransformerFactory implements TransformerFactoryInterface, PrioritizedTransformerFactoryInterface, ChainTransformerFactoryAwareInterface
 {
     use ChainTransformerFactoryAwareTrait;
+
+    public function __construct(
+        private readonly ?Configuration $configuration = null,
+    ) {
+    }
 
     public function getTransformer(SourcePropertyMetadata $source, TargetPropertyMetadata $target, MapperMetadata $mapperMetadata): ?TransformerInterface
     {
@@ -53,6 +59,10 @@ final class UniqueTypeTransformerFactory implements TransformerFactoryInterface,
      */
     private function getUnionTargetTransformer(SourcePropertyMetadata $source, TargetPropertyMetadata $target, MapperMetadata $mapperMetadata): ?TransformerInterface
     {
+        if (!($this->configuration->unionTriesEachClass ?? false)) {
+            return null;
+        }
+
         if (null === $source->type || !$target->type instanceof Type\UnionType || $source->type->isIdentifiedBy(TypeIdentifier::OBJECT)) {
             return null;
         }

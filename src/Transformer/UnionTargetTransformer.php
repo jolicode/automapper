@@ -15,13 +15,17 @@ use PhpParser\Node\Stmt;
  * Maps a value into the first type of a union that can be created from it.
  *
  * Each type is tried in order, and the next one is used when the constructor arguments of the previous one are
- * missing from the value.
+ * missing from the value. When no type can be created, the error of the first one is thrown, like the Symfony Serializer.
  *
  * ```php
  * try {
- *     $value = [...transformation to Foo...];
- * } catch (MissingConstructorArgumentsException) {
  *     $value = [...transformation to Bar...];
+ * } catch (MissingConstructorArgumentsException $exception) {
+ *     try {
+ *         $value = [...transformation to Foo...];
+ *     } catch (MissingConstructorArgumentsException) {
+ *         throw $exception;
+ *     }
  * }
  * ```
  *
@@ -40,28 +44,25 @@ final readonly class UnionTargetTransformer implements TransformerInterface, Dep
     public function transform(Expr $input, Expr $target, PropertyMetadata $propertyMapping, UniqueVariableScope $uniqueVariableScope, Expr $source, ?Expr $existingValue = null): array
     {
         $output = new Expr\Variable($uniqueVariableScope->getUniqueName('value'));
-        $statements = [];
+        $firstException = new Expr\Variable($uniqueVariableScope->getUniqueName('exception'));
+        $catchedClass = [new Name\FullyQualified(MissingConstructorArgumentsException::class)];
 
-        foreach (array_reverse($this->transformers) as $transformer) {
+        $tries = [];
+
+        foreach ($this->transformers as $transformer) {
             [$transformerOutput, $transformerStatements] = $transformer->transform($input, $target, $propertyMapping, $uniqueVariableScope, $source, $existingValue);
-
             $transformerStatements[] = new Stmt\Expression(new Expr\Assign($output, $transformerOutput));
-
-            if ([] === $statements) {
-                // The last type is not guarded, so its error is reported when no type can be created
-                $statements = $transformerStatements;
-
-                continue;
-            }
-
-            $statements = [
-                new Stmt\TryCatch($transformerStatements, [
-                    new Stmt\Catch_([new Name\FullyQualified(MissingConstructorArgumentsException::class)], null, $statements),
-                ]),
-            ];
+            $tries[] = $transformerStatements;
         }
 
-        return [$output, $statements];
+        // When no class can be created, the error of the first class tried is reported
+        $statements = [new Stmt\Expression(new Expr\Throw_($firstException))];
+
+        foreach (array_reverse(\array_slice($tries, 1)) as $tryStatements) {
+            $statements = [new Stmt\TryCatch($tryStatements, [new Stmt\Catch_($catchedClass, null, $statements)])];
+        }
+
+        return [$output, [new Stmt\TryCatch($tries[0], [new Stmt\Catch_($catchedClass, $firstException, $statements)])]];
     }
 
     public function getDependencies(): array

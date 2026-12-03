@@ -83,8 +83,11 @@ properties are read.
 ## Union of classes
 
 When an array is mapped into a property typed with a union of classes, like `Foo|Bar` or `array<Foo|Bar>`, the class
-cannot be guessed from the value. Each class of the union is tried in order, and the next one is used when the value
-lacks the constructor arguments of the previous one.
+cannot be guessed from the value. By default the same class of the union is always used. Enable the
+`unionTriesEachClass` [configuration option](../getting-started/configuration.md) (`union_tries_each_class` in the
+bundle) to use the first class whose constructor arguments are present in the array: each class of the union is tried
+in order, and the next one is used only when the array lacks the constructor arguments of the previous one (any other
+error is not caught). When no class can be created, the error of the first class tried is thrown.
 
 ```php
 class Foo
@@ -104,7 +107,7 @@ class Container
 }
 
 $container = $autoMapper->map(['items' => [['foo' => true], ['bar' => true]]], Container::class);
-// $container->items is [Foo, Bar]
+// $container->items is [Foo, Bar] with the option enabled
 ```
 
 > [!NOTE]

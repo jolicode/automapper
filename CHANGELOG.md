@@ -42,6 +42,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Allow to pass the serializer class metadata factory to `AutoMapper::create()`, e.g. to support
   discriminator maps extended with `#[DiscriminatorMapType]` without the bundle
 - Map arrays into properties typed with a union of classes, e.g. `Foo|Bar` or `array<Foo|Bar>`, by picking the first class whose constructor arguments are present
+- Add a `unionTriesEachClass` configuration option (`union_tries_each_class` in the bundle) to map an array into a
+  property typed with a union of classes, e.g. `Foo|Bar` or `array<Foo|Bar>`, by using the first class whose constructor
+  arguments are present in the array
+
+### Deprecated
+- Not setting the `unionTriesEachClass` configuration option (`union_tries_each_class` in the bundle) is deprecated, it will default to `true` in 11.0
 
 ### Fixed
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias

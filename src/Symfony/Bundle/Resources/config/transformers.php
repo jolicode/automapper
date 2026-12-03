@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
+use AutoMapper\Configuration;
 use AutoMapper\Transformer\ArrayShapeTransformerFactory;
 use AutoMapper\Transformer\ArrayTransformerFactory;
 use AutoMapper\Transformer\BuiltinTransformerFactory;
@@ -41,6 +42,7 @@ return static function (ContainerConfigurator $container) {
             ->tag('automapper.transformer_factory', ['priority' => 1001])
 
         ->set(UniqueTypeTransformerFactory::class)
+            ->args([service(Configuration::class)])
             ->tag('automapper.transformer_factory', ['priority' => 1000])
 
         ->set(DateTimeTransformerFactory::class)

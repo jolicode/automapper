@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 
 class ConfigurationTest extends TestCase
 {
-    public function testDiscriminatorTypeFromObjectDefaultsToFalseWithADeprecation(): void
+    public function testFlagsDefaultToFalseWithADeprecation(): void
     {
         $deprecations = [];
         set_error_handler(static function (int $type, string $message) use (&$deprecations): bool {
@@ -26,10 +26,17 @@ class ConfigurationTest extends TestCase
 
         self::assertFalse($configuration->discriminatorTypeFromObject);
         self::assertContains('Since jolicode/automapper 10.4: Not setting the "discriminatorTypeFromObject" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', $deprecations);
+        self::assertFalse($configuration->unionTriesEachClass);
+        self::assertContains('Since jolicode/automapper 10.4: Not setting the "unionTriesEachClass" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', $deprecations);
     }
 
     public function testDiscriminatorTypeFromObjectCanBeEnabled(): void
     {
-        self::assertTrue((new Configuration(discriminatorTypeFromObject: true))->discriminatorTypeFromObject);
+        self::assertTrue((new Configuration(discriminatorTypeFromObject: true, unionTriesEachClass: false))->discriminatorTypeFromObject);
+    }
+
+    public function testUnionTriesEachClassCanBeEnabled(): void
+    {
+        self::assertTrue((new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: true))->unionTriesEachClass);
     }
 }

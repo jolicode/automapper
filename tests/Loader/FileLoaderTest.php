@@ -55,7 +55,7 @@ class FileLoaderTest extends TestCase
     public function testRegistryKeepsEntriesWrittenByOtherProcesses(): void
     {
         // a first process generates a mapper, its hash is stored in the registry
-        $autoMapper = AutoMapper::create(new Configuration(discriminatorTypeFromObject: false), cacheDirectory: $this->directory);
+        $autoMapper = AutoMapper::create(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false), cacheDirectory: $this->directory);
         $autoMapper->map(new FirstDummy(), 'array');
 
         $registry = require $this->directory . \DIRECTORY_SEPARATOR . 'registry.php';
@@ -63,11 +63,11 @@ class FileLoaderTest extends TestCase
         self::assertCount(1, $registry);
 
         // a fresh instance (e.g. the cache warmer) generates another mapper without having read the registry first
-        $freshAutoMapper = AutoMapper::create(new Configuration(discriminatorTypeFromObject: false), cacheDirectory: $this->directory);
+        $freshAutoMapper = AutoMapper::create(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false), cacheDirectory: $this->directory);
         $loader = (new \ReflectionProperty(AutoMapper::class, 'classLoader'))->getValue($freshAutoMapper);
         self::assertInstanceOf(FileLoader::class, $loader);
 
-        $metadataRegistry = new MetadataRegistry(new Configuration(discriminatorTypeFromObject: false));
+        $metadataRegistry = new MetadataRegistry(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false));
         $metadataRegistry->register(SecondDummy::class, 'array');
         $loader->buildMappers($metadataRegistry);
 
@@ -81,7 +81,7 @@ class FileLoaderTest extends TestCase
     {
         $nestedDirectory = $this->directory . \DIRECTORY_SEPARATOR . 'nested' . \DIRECTORY_SEPARATOR . 'deep';
 
-        $autoMapper = AutoMapper::create(new Configuration(discriminatorTypeFromObject: false), cacheDirectory: $nestedDirectory);
+        $autoMapper = AutoMapper::create(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false), cacheDirectory: $nestedDirectory);
         $mapped = $autoMapper->map(new NestedDirectoryDummy(), 'array');
 
         self::assertSame(['foo' => 'foo'], $mapped);
@@ -93,7 +93,7 @@ class FileLoaderTest extends TestCase
         mkdir($this->directory, 0755, true);
         file_put_contents($this->directory . \DIRECTORY_SEPARATOR . 'registry.php', "<?php\n\nreturn 1;\n");
 
-        $autoMapper = AutoMapper::create(new Configuration(discriminatorTypeFromObject: false), cacheDirectory: $this->directory);
+        $autoMapper = AutoMapper::create(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false), cacheDirectory: $this->directory);
         $mapped = $autoMapper->map(new CorruptedRegistryDummy(), 'array');
 
         self::assertSame(['foo' => 'foo'], $mapped);
@@ -106,7 +106,7 @@ class FileLoaderTest extends TestCase
 
     public function testNoTemporaryFileIsLeftBehind(): void
     {
-        $autoMapper = AutoMapper::create(new Configuration(discriminatorTypeFromObject: false), cacheDirectory: $this->directory);
+        $autoMapper = AutoMapper::create(new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false), cacheDirectory: $this->directory);
         $autoMapper->map(new TemporaryFileDummy(), 'array');
 
         foreach (new \DirectoryIterator($this->directory) as $file) {
