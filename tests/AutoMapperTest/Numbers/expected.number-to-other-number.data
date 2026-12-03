@@ -1,0 +1,9 @@
+AutoMapper\Tests\AutoMapperTest\Numbers\SwappedNumbers {
+  +bcmath: GMP {
+    value: 12
+  }
+  +gmp: BcMath\Number {
+    +value: "42"
+    +scale: 0
+  }
+}

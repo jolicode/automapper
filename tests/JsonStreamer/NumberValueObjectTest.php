@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AutoMapper\Tests\JsonStreamer;
 
+use AutoMapper\Exception\InvalidArgumentException;
 use AutoMapper\JsonStreamer\JsonStreamReader;
 use AutoMapper\JsonStreamer\JsonStreamWriter;
 use AutoMapper\Tests\AutoMapperBuilder;
 use AutoMapper\Tests\AutoMapperTestCase;
 use AutoMapper\Tests\Fixtures\HasNumbers;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\JsonStreamer\JsonStreamReader as FallbackJsonStreamReader;
 use Symfony\Component\JsonStreamer\JsonStreamWriter as FallbackJsonStreamWriter;
 use Symfony\Component\JsonStreamer\Transformer\BcMathNumberValueObjectTransformer;
@@ -64,5 +66,29 @@ class NumberValueObjectTest extends AutoMapperTestCase
         $fromInt = $reader->read('{"bcmath":3,"gmp":7}', Type::object(HasNumbers::class));
         self::assertEquals(new \BcMath\Number(3), $fromInt->bcmath);
         self::assertEquals(new \GMP(7), $fromInt->gmp);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideInvalidNumbers(): iterable
+    {
+        yield 'float bcmath' => ['{"bcmath":1.5}', 'Cannot create a "BcMath\\Number" from a value of type "float"'];
+        yield 'float gmp' => ['{"gmp":1.5}', 'Cannot create a "GMP" from a value of type "float"'];
+        yield 'boolean' => ['{"gmp":true}', 'Cannot create a "GMP" from a value of type "bool"'];
+        yield 'malformed bcmath' => ['{"bcmath":"abc"}', 'Cannot create a "BcMath\\Number" from "abc"'];
+        yield 'malformed gmp' => ['{"gmp":"1.5"}', 'Cannot create a "GMP" from "1.5"'];
+    }
+
+    #[DataProvider('provideInvalidNumbers')]
+    public function testInvalidNestedNumbersAreRejected(string $json, string $message): void
+    {
+        $autoMapper = AutoMapperBuilder::buildAutoMapper(classPrefix: 'JsonStreamerInvalidNumber_');
+        $reader = new JsonStreamReader($autoMapper, FallbackJsonStreamReader::create());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        $reader->read($json, Type::object(HasNumbers::class));
     }
 }

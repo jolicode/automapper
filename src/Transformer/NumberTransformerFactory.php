@@ -30,6 +30,11 @@ final class NumberTransformerFactory implements TransformerFactoryInterface, Pri
             return new CopyTransformer();
         }
 
+        // \GMP <-> \BcMath\Number, through the numeric string
+        if ($sourceClass !== null && $targetClass !== null) {
+            return new StringToNumberTransformer($targetClass, $sourceClass);
+        }
+
         if ($sourceClass !== null) {
             return new NumberToStringTransformer($sourceClass);
         }

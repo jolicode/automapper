@@ -59,6 +59,10 @@ final readonly class UserController
 }
 ```
 
+> [!NOTE]
+> Symfony streams a top-level `BcMath\Number` or `GMP` since Symfony 8.2 only. As properties of an object
+> mapped by the AutoMapper, they are streamed as numeric strings whatever the Symfony version.
+
 ## Only using registered mappings
 
 By default every object type goes through the AutoMapper. If you would rather opt in explicitly, set
