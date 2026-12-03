@@ -37,7 +37,7 @@ final readonly class ObjectMapper implements ObjectMapperInterface
 
     public function map(object $source, object|string|null $target = null): object
     {
-        $metadata = $this->metadataFactory->create($source);
+        $metadata = $this->filterMetadataByTarget($this->metadataFactory->create($source), $target);
         $map = $this->getMapTarget($metadata, null, $source, null);
 
         if (null === $target) {
@@ -91,6 +91,26 @@ final readonly class ObjectMapper implements ObjectMapperInterface
         }
 
         return $fn($value, $source, $target);
+    }
+
+    /**
+     * Like Symfony, narrows the class-level mappings of a source to the ones related to the target the caller asked for.
+     *
+     * A mapping declaring a subclass of that target is kept: its transform can still produce an instance the caller accepts.
+     *
+     * @param Mapping[] $metadata
+     *
+     * @return Mapping[]
+     */
+    private function filterMetadataByTarget(array $metadata, object|string|null $target): array
+    {
+        if (null === $target) {
+            return $metadata;
+        }
+
+        $targetClass = \is_object($target) ? $target::class : $target;
+
+        return array_filter($metadata, static fn (Mapping $m): bool => null === $m->target || is_a($targetClass, $m->target, true) || is_a($m->target, $targetClass, true));
     }
 
     /**

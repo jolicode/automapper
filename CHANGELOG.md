@@ -53,6 +53,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias
+- Ignore the class-level `#[Map]` attributes declaring another target when the object mapper is given a target, like
+  Symfony, instead of applying their transform
 
 ## [10.3.0] - 2026-09-16
 

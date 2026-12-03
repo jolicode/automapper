@@ -68,8 +68,11 @@ use AutoMapper\Tests\ObjectMapper\Fixtures\ReadOnlyPromotedProperty\ReadOnlyProm
 use AutoMapper\Tests\ObjectMapper\Fixtures\ReadOnlyPromotedProperty\ReadOnlyPromotedPropertyBMapped;
 use AutoMapper\Tests\ObjectMapper\Fixtures\Recursion\AB;
 use AutoMapper\Tests\ObjectMapper\Fixtures\Recursion\Dto;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ReverseMap\OtherTarget as ReverseMapOtherTarget;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ReverseMap\Source as ReverseMapSource;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ReverseMap\Target as ReverseMapTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ReverseMap\TransformedTarget as ReverseMapTransformedTarget;
+use AutoMapper\Tests\ObjectMapper\Fixtures\ReverseMap\TransformedTargetTransform as ReverseMapTransformedTargetTransform;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ServiceLoadedValue\LoadedValueService;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ServiceLoadedValue\ServiceLoadedValueTransformer;
 use AutoMapper\Tests\ObjectMapper\Fixtures\ServiceLoadedValue\ValueToMap;
@@ -86,6 +89,7 @@ use AutoMapper\Tests\ObjectMapper\Fixtures\TransformCollection\TransformCollecti
 use AutoMapper\Tests\ObjectMapper\Fixtures\TransformCollection\TransformCollectionD;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\ObjectMapper\Exception\MappingException;
 use Symfony\Component\ObjectMapper\Exception\MappingTransformException;
 use Symfony\Component\ObjectMapper\Exception\NoSuchPropertyException;
@@ -573,6 +577,30 @@ final class ObjectMapperTest extends AutoMapperTestCase
         $this->assertInstanceOf(ReverseMapTarget::class, $target);
         $this->assertSame('foo', $target->name);
         $this->assertSame('bar', $target->summary);
+    }
+
+    public function testReverseClassMapDoesNotApplyToAnotherTarget(): void
+    {
+        if (!class_exists(ReverseClassObjectMapperMetadataFactory::class)) {
+            $this->markTestSkipped('The reverse class map requires symfony/object-mapper 8.1 or higher.');
+        }
+
+        $transform = new ReverseMapTransformedTargetTransform();
+        $mapper = new ObjectMapper(
+            autoMapper: AutoMapperBuilder::buildAutoMapper(extraServices: [$transform]),
+            serviceLocator: new ServiceLocator([ReverseMapTransformedTargetTransform::class => static fn () => $transform]),
+            metadataFactory: new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [
+                ReverseMapSource::class => ReverseMapTransformedTarget::class,
+            ]),
+        );
+
+        // the transform of the reverse class map still applies to its own target
+        $this->assertInstanceOf(ReverseMapTransformedTarget::class, $mapper->map(new ReverseMapSource('foo', 'bar')));
+
+        $target = $mapper->map(new ReverseMapSource('foo', 'bar'), ReverseMapOtherTarget::class);
+
+        $this->assertInstanceOf(ReverseMapOtherTarget::class, $target);
+        $this->assertSame('foo', $target->name);
     }
 
     #[RequiresPhp('>=8.4.0')]
