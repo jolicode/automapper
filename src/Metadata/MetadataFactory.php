@@ -20,6 +20,7 @@ use AutoMapper\EventListener\ObjectMapper\MapSourceListener;
 use AutoMapper\EventListener\ObjectMapper\MapTargetListener;
 use AutoMapper\EventListener\Symfony\ClassDiscriminatorListener;
 use AutoMapper\EventListener\Symfony\NameConverterListener;
+use AutoMapper\EventListener\Symfony\SerializedNameListener;
 use AutoMapper\EventListener\Symfony\SerializerGroupListener;
 use AutoMapper\EventListener\Symfony\SerializerIgnoreListener;
 use AutoMapper\EventListener\Symfony\SerializerMaxDepthListener;
@@ -221,6 +222,11 @@ final class MetadataFactory
                 if ($propertyEventExisting->source->property === $propertyEvent->source->property && $propertyEventExisting->isFromDefaultExtractor && !$propertyEventExisting->ignored) {
                     $propertyEventExisting->ignored = true;
                     $propertyEventExisting->ignoreReason = 'Default property is ignored because a custom property is defined.';
+
+                    foreach ($propertyEventExisting->variants as $variant) {
+                        $variant->ignored = true;
+                        $variant->ignoreReason = $propertyEventExisting->ignoreReason;
+                    }
                 }
             }
 
@@ -244,6 +250,13 @@ final class MetadataFactory
             ...array_filter($propertyEvents, static fn (PropertyMetadataEvent $event): bool => $event->transformer instanceof MergeIntoTargetTransformer),
             ...array_filter($propertyEvents, static fn (PropertyMetadataEvent $event): bool => !$event->transformer instanceof MergeIntoTargetTransformer),
         ];
+
+        // Variants are mapped right after their property, only if it has not been replaced by another one: they are kept
+        // out of the keyed list until now, so that no other property can replace them, their conditions exclude each other
+        $propertyEvents = array_merge(...array_map(
+            static fn (PropertyMetadataEvent $propertyEvent): array => [$propertyEvent, ...$propertyEvent->variants],
+            array_values($propertyEvents),
+        ));
 
         $propertiesMapping = [];
         $mapperCheckGroups = $mapperEvent->checkGroups ?? $this->configuration->groupChecking;
@@ -347,6 +360,8 @@ final class MetadataFactory
                 $propertyMappedEvent->groups,
                 $propertyMappedEvent->disableGroupsCheck ?? !$mapperCheckGroups,
                 $propertyMappedEvent->identifier ?? false,
+                $propertyMappedEvent->requiredGroups,
+                $propertyMappedEvent->excludedGroups,
             );
         }
 
@@ -400,6 +415,8 @@ final class MetadataFactory
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializerMaxDepthListener($classMetadataFactory));
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializerGroupListener($classMetadataFactory));
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializerIgnoreListener($classMetadataFactory));
+            // copies the property metadata into its variants, so it must run after the other listeners
+            $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializedNameListener($classMetadataFactory), -128);
             $eventDispatcher->addListener(GenerateMapperEvent::class, new ClassDiscriminatorListener(new ClassDiscriminatorFromClassMetadata($classMetadataFactory), $configuration));
         } elseif (null !== $nameConverter) {
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new NameConverterListener($nameConverter));

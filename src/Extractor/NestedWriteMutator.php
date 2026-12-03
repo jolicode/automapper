@@ -45,7 +45,7 @@ final readonly class NestedWriteMutator implements WriteMutatorInterface
     private function guardedExpression(Expr $object, Expr $expression): Expr
     {
         // array parents are auto-vivified by the write expression, no guard needed
-        if ($this->accessor instanceof ArrayReadAccessor) {
+        if ($this->isArrayAccessor($this->accessor)) {
             return $expression;
         }
 
@@ -56,6 +56,18 @@ final readonly class NestedWriteMutator implements WriteMutatorInterface
         }
 
         return new Expr\Ternary($guard, $expression, new Expr\ConstFetch(new Name('null')));
+    }
+
+    /**
+     * Whether the accessor only reads array keys, at any depth.
+     */
+    private function isArrayAccessor(ReadAccessorInterface $accessor): bool
+    {
+        if ($accessor instanceof NestedReadAccessor) {
+            return $this->isArrayAccessor($accessor->parent) && $this->isArrayAccessor($accessor->child);
+        }
+
+        return $accessor instanceof ArrayReadAccessor;
     }
 
     public function getHydrateCallback(string $className): ?Expr

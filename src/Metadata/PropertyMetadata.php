@@ -18,6 +18,8 @@ final class PropertyMetadata
 {
     /**
      * @param string[]|null $groups
+     * @param string[]|null $requiredGroups groups of which at least one must be in the context, on top of the other groups checks
+     * @param string[]|null $excludedGroups groups of which none must be in the context
      */
     public function __construct(
         public readonly SourcePropertyMetadata $source,
@@ -30,6 +32,8 @@ final class PropertyMetadata
         public ?array $groups = null,
         public ?bool $disableGroupsCheck = null,
         public bool $identifier = false,
+        public ?array $requiredGroups = null,
+        public ?array $excludedGroups = null,
     ) {
     }
 }

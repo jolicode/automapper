@@ -237,8 +237,18 @@ final readonly class CreateTargetStatementsGenerator
         $variadicVar = null;
 
         foreach ($targetConstructor->getParameters() as $constructorParameter) {
-            // Find property for parameter
-            $propertyMetadata = $metadata->getTargetPropertyWithConstructor($constructorParameter->getName());
+            // Find properties for parameter: the first one and its variants selected by the groups of the context are
+            // alternatives, the other ones (repeated ObjectMapper #[Map] attributes) are merged into the value of the first one
+            $propertiesMetadata = [];
+            $mergedPropertiesMetadata = [];
+
+            foreach ($metadata->getTargetPropertiesWithConstructor($constructorParameter->getName()) as $candidate) {
+                if ([] === $propertiesMetadata || null !== $candidate->requiredGroups || null !== $candidate->excludedGroups) {
+                    $propertiesMetadata[] = $candidate;
+                } else {
+                    $mergedPropertiesMetadata[] = $candidate;
+                }
+            }
 
             $propertyStatements = null;
 
@@ -253,16 +263,16 @@ final readonly class CreateTargetStatementsGenerator
                 );
             }
 
-            if (null !== $propertyMetadata) {
-                $propertyStatements = $this->constructorArgument($assignVar, $metadata, $propertyMetadata, $constructorParameter);
+            if ([] !== $propertiesMetadata) {
+                $propertyStatements = $this->constructorArgument($assignVar, $metadata, $propertiesMetadata, $constructorParameter);
             }
 
             if (null === $propertyStatements) {
                 $propertyStatements = $this->constructorArgumentWithoutSource($assignVar, $metadata, $constructorParameter);
             }
 
-            if (null !== $propertyMetadata) {
-                $propertyStatements = [...$propertyStatements, ...$this->otherConstructorArguments($assignVar, $metadata, $propertyMetadata)];
+            if ([] !== $mergedPropertiesMetadata) {
+                $propertyStatements = [...$propertyStatements, ...$this->otherConstructorArguments($assignVar, $metadata, $mergedPropertiesMetadata)];
             }
 
             $createObjectStatements = [...$createObjectStatements, ...$propertyStatements];
@@ -315,15 +325,17 @@ final readonly class CreateTargetStatementsGenerator
      * }
      * ```
      *
+     * @param list<PropertyMetadata> $propertiesMetadata
+     *
      * @return Stmt[]
      */
-    private function otherConstructorArguments(Expr\ArrayDimFetch|Expr\Variable $assignVar, GeneratorMetadata $metadata, PropertyMetadata $firstPropertyMetadata): array
+    private function otherConstructorArguments(Expr\ArrayDimFetch|Expr\Variable $assignVar, GeneratorMetadata $metadata, array $propertiesMetadata): array
     {
         $variableRegistry = $metadata->variableRegistry;
         $statements = [];
 
-        foreach ($metadata->propertiesMetadata as $propertyMetadata) {
-            if ($propertyMetadata === $firstPropertyMetadata || $propertyMetadata->ignored || $propertyMetadata->target->parameterInConstructor !== $firstPropertyMetadata->target->parameterInConstructor) {
+        foreach ($propertiesMetadata as $propertyMetadata) {
+            if ($propertyMetadata->ignored) {
                 continue;
             }
 
@@ -363,22 +375,51 @@ final readonly class CreateTargetStatementsGenerator
      *  }
      * ```
      *
+     * @param list<PropertyMetadata> $propertiesMetadata
+     *
      * @return Stmt[]|null
      */
-    private function constructorArgument(Expr\ArrayDimFetch|Expr\Variable $assignVar, GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata, \ReflectionParameter $parameter): ?array
+    private function constructorArgument(Expr\ArrayDimFetch|Expr\Variable $assignVar, GeneratorMetadata $metadata, array $propertiesMetadata, \ReflectionParameter $parameter): ?array
     {
         $variableRegistry = $metadata->variableRegistry;
-        $fieldValueExpr = $propertyMetadata->source->accessor?->getExpression($variableRegistry->getSourceInput());
-        $conditionDefined = $propertyMetadata->source->accessor?->getIsDefinedExpression($variableRegistry->getSourceInput(), $parameter->allowsNull());
+        $branches = [];
 
-        if (null === $fieldValueExpr) {
-            if (!$propertyMetadata->transformer instanceof AllowNullValueTransformerInterface) {
-                return null;
+        // several properties are written to the same parameter when the property has variants selected by the groups of the context
+        foreach ($propertiesMetadata as $propertyMetadata) {
+            $fieldValueExpr = $propertyMetadata->source->accessor?->getExpression($variableRegistry->getSourceInput());
+            $conditionDefined = $propertyMetadata->source->accessor?->getIsDefinedExpression($variableRegistry->getSourceInput(), $parameter->allowsNull());
+
+            if (null === $fieldValueExpr) {
+                if (!$propertyMetadata->transformer instanceof AllowNullValueTransformerInterface) {
+                    continue;
+                }
+
+                $fieldValueExpr = new Expr\ConstFetch(new Name('null'));
             }
 
-            $fieldValueExpr = new Expr\ConstFetch(new Name('null'));
+            /* Get extract and transform statements for this property */
+            [$output, $propStatements] = $propertyMetadata->transformer->transform($fieldValueExpr, $assignVar, $propertyMetadata, $variableRegistry->getUniqueVariableScope(), $variableRegistry->getSourceInput());
+
+            $condition = PropertyConditionsGenerator::variantGroupsCheck($variableRegistry, $propertyMetadata);
+
+            if (null !== $conditionDefined) {
+                $condition = null === $condition ? $conditionDefined : new Expr\BinaryOp\BooleanAnd($condition, $conditionDefined);
+            }
+
+            $branches[] = [
+                $condition,
+                [
+                    ...$propStatements,
+                    new Stmt\Expression(new Expr\Assign($assignVar, $output)),
+                ],
+            ];
         }
 
+        if ([] === $branches) {
+            return null;
+        }
+
+        $targetProperty = $propertiesMetadata[0]->target->property;
         $defaultValueExpr = null;
 
         if (!$parameter->isDefaultValueAvailable() && !$parameter->isVariadic()) {
@@ -386,53 +427,47 @@ final readonly class CreateTargetStatementsGenerator
                 $defaultValueExpr = new Expr\ConstFetch(new Name('null'));
             } else {
                 $defaultValueExpr = new Expr\Throw_(new Expr\New_(new Name\FullyQualified(MissingConstructorArgumentsException::class), [
-                    new Arg(new Scalar\String_(\sprintf('Cannot create an instance of "%s" from mapping data because its constructor requires the following parameters to be present : "$%s".', $metadata->mapperMetadata->target, $propertyMetadata->target->property))),
+                    new Arg(new Scalar\String_(\sprintf('Cannot create an instance of "%s" from mapping data because its constructor requires the following parameters to be present : "$%s".', $metadata->mapperMetadata->target, $targetProperty))),
                     new Arg(create_scalar_int(0)),
                     new Arg(new Expr\ConstFetch(new Name('null'))),
                     new Arg(new Expr\Array_([
-                        create_expr_array_item(new Scalar\String_($propertyMetadata->target->property)),
+                        create_expr_array_item(new Scalar\String_($targetProperty)),
                     ])),
                     new Arg(new Scalar\String_($metadata->mapperMetadata->target)),
                 ]));
             }
         }
 
-        /* Get extract and transform statements for this property */
-        [$output, $propStatements] = $propertyMetadata->transformer->transform($fieldValueExpr, $assignVar, $propertyMetadata, $variableRegistry->getUniqueVariableScope(), $variableRegistry->getSourceInput());
+        if (1 === \count($branches) && null === $branches[0][0]) {
+            return $branches[0][1];
+        }
 
         $hasConstructorArgument = new Expr\StaticCall(new Name\FullyQualified(MapperContext::class), 'hasConstructorArgument', [
             new Arg($variableRegistry->getContext()),
             new Arg(new Scalar\String_($metadata->mapperMetadata->target)),
-            new Arg(new Scalar\String_($propertyMetadata->target->property)),
+            new Arg(new Scalar\String_($targetProperty)),
         ]);
         $hasConstructorArgumentStmts = [
             new Stmt\Expression(new Expr\Assign($assignVar, new Expr\StaticCall(new Name\FullyQualified(MapperContext::class), 'getConstructorArgument', [
                 new Arg($variableRegistry->getContext()),
                 new Arg(new Scalar\String_($metadata->mapperMetadata->target)),
-                new Arg(new Scalar\String_($propertyMetadata->target->property)),
+                new Arg(new Scalar\String_($targetProperty)),
             ]))),
         ];
 
-        if (!$conditionDefined) {
-            return [
-                ...$propStatements,
-                new Stmt\Expression(new Expr\Assign($assignVar, $output)),
-            ];
+        $elseIfs = [];
+
+        foreach (\array_slice($branches, 1) as [$condition, $statements]) {
+            $elseIfs[] = new Stmt\ElseIf_($condition ?? new Expr\ConstFetch(new Name('true')), $statements);
         }
 
+        $elseIfs[] = new Stmt\ElseIf_($hasConstructorArgument, $hasConstructorArgumentStmts);
+
         $if = new Stmt\If_(
-            $conditionDefined,
+            $branches[0][0] ?? new Expr\ConstFetch(new Name('true')),
             [
-                'stmts' => [
-                    ...$propStatements,
-                    new Stmt\Expression(new Expr\Assign($assignVar, $output)),
-                ],
-                'elseifs' => [
-                    new Stmt\ElseIf_(
-                        $hasConstructorArgument,
-                        $hasConstructorArgumentStmts,
-                    ),
-                ],
+                'stmts' => $branches[0][1],
+                'elseifs' => $elseIfs,
             ],
         );
 

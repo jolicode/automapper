@@ -1,0 +1,5 @@
+AutoMapper\Tests\AutoMapperTest\SerializedNamePerGroup\Book {
+  +title: "from admin"
+  +isbn: "isbn from admin"
+  +author: "Frank Herbert"
+}

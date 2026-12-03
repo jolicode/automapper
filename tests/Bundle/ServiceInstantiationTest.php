@@ -19,6 +19,8 @@ use AutoMapper\Tests\Bundle\Resources\App\DiscriminatorMapType\Car;
 use AutoMapper\Tests\Bundle\Resources\App\DiscriminatorMapType\Vehicle;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\Address;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\AddressDTO;
+use AutoMapper\Tests\Bundle\Resources\App\Entity\Article;
+use AutoMapper\Tests\Bundle\Resources\App\Entity\ArticleWithGroupNames;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\ClassWithMapToContextAttribute;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\ClassWithPrivateProperty;
 use AutoMapper\Tests\Bundle\Resources\App\Entity\DTOWithEnum;
@@ -47,6 +49,7 @@ use Symfony\Component\JsonStreamer\Transformer\ValueObjectTransformerInterface;
 use Symfony\Component\ObjectMapper\Metadata\ReverseClassObjectMapperMetadataFactory;
 use Symfony\Component\ObjectMapper\ObjectMapperInterface;
 use Symfony\Component\Serializer\Attribute\DiscriminatorMapType;
+use Symfony\Component\Serializer\Mapping\AttributeMetadata;
 use Symfony\Component\TypeInfo\Type;
 
 class ServiceInstantiationTest extends WebTestCase
@@ -146,6 +149,33 @@ class ServiceInstantiationTest extends WebTestCase
 
         self::assertInstanceOf(Car::class, $autoMapper->map(['kind' => 'car'], Vehicle::class));
         self::assertSame(['kind' => 'car', 'wheels' => 4], $autoMapper->map(new Car(), 'array'));
+    }
+
+    public function testSerializedNamesAndPaths(): void
+    {
+        static::bootKernel();
+        $autoMapper = static::$kernel->getContainer()->get(AutoMapperInterface::class);
+
+        $article = new Article();
+        $article->title = 'Hello';
+        $article->slug = 'hello';
+
+        self::assertSame(['meta' => ['title' => 'Hello'], 'slug' => 'hello'], $autoMapper->map($article, 'array', [MapperContext::GROUPS => ['public']]));
+
+        $article = $autoMapper->map(['meta' => ['title' => 'Hello'], 'slug' => 'hello'], Article::class, [MapperContext::GROUPS => ['public']]);
+        self::assertInstanceOf(Article::class, $article);
+        self::assertSame('Hello', $article->title);
+        self::assertSame('hello', $article->slug);
+
+        // serialized names bound to groups require symfony/serializer 8.2
+        if (method_exists(AttributeMetadata::class, 'getSerializedNames')) {
+            $article = new ArticleWithGroupNames();
+            $article->title = 'Hello';
+            $article->slug = 'hello';
+
+            self::assertSame(['meta' => ['title' => 'Hello'], 'slug' => 'hello'], $autoMapper->map($article, 'array', [MapperContext::GROUPS => ['public']]));
+            self::assertSame(['meta' => ['title' => 'Hello'], 'admin_slug' => 'hello'], $autoMapper->map($article, 'array', [MapperContext::GROUPS => ['admin']]));
+        }
     }
 
     public function testItCanMapEnums(): void

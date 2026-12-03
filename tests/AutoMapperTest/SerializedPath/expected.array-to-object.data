@@ -1,0 +1,5 @@
+AutoMapper\Tests\AutoMapperTest\SerializedPath\User {
+  +name: "John"
+  +age: 42
+  +email: "john@example.com"
+}

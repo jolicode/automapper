@@ -1,0 +1,4 @@
+AutoMapper\Tests\AutoMapperTest\SerializedNamePerGroup\Person {
+  +fullName: "Full from v1"
+  +name: "Nick from v1"
+}

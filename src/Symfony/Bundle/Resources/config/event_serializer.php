@@ -9,6 +9,7 @@ use AutoMapper\Event\PropertyMetadataEvent;
 use AutoMapper\Configuration;
 use AutoMapper\EventListener\Symfony\ClassDiscriminatorListener;
 use AutoMapper\EventListener\Symfony\NameConverterListener;
+use AutoMapper\EventListener\Symfony\SerializedNameListener;
 use AutoMapper\EventListener\Symfony\SerializerGroupListener;
 use AutoMapper\EventListener\Symfony\SerializerIgnoreListener;
 use AutoMapper\EventListener\Symfony\SerializerMaxDepthListener;
@@ -42,5 +43,10 @@ return static function (ContainerConfigurator $container) {
         ->set(NameConverterListener::class)
             ->args([service('automapper.mapping.metadata_aware_name_converter')])
             ->tag('kernel.event_listener', ['event' => PropertyMetadataEvent::class, 'priority' => -64])
+
+        // copies the property metadata into its variants, so it must run after the other listeners
+        ->set(SerializedNameListener::class)
+            ->args([service('serializer.mapping.class_metadata_factory')])
+            ->tag('kernel.event_listener', ['event' => PropertyMetadataEvent::class, 'priority' => -128])
     ;
 };

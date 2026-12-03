@@ -1,0 +1,5 @@
+AutoMapper\Tests\AutoMapperTest\SerializedNamePerGroup\Book {
+  +title: ? string
+  +isbn: ? string
+  +author: ? string
+}

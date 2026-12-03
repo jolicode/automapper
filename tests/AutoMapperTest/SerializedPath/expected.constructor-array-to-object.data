@@ -1,0 +1,4 @@
+AutoMapper\Tests\AutoMapperTest\SerializedPath\Address {
+  +city: "Lille"
+  +country: "Belgium"
+}

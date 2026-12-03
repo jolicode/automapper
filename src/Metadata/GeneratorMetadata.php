@@ -204,13 +204,26 @@ final class GeneratorMetadata
 
     public function getTargetPropertyWithConstructor(string $parameterName): ?PropertyMetadata
     {
+        return $this->getTargetPropertiesWithConstructor($parameterName)[0] ?? null;
+    }
+
+    /**
+     * All the properties written to a constructor parameter, several ones when the property has variants selected by
+     * the groups of the context.
+     *
+     * @return list<PropertyMetadata>
+     */
+    public function getTargetPropertiesWithConstructor(string $parameterName): array
+    {
+        $properties = [];
+
         foreach ($this->propertiesMetadata as $propertyMetadata) {
             if ($propertyMetadata->target->parameterInConstructor === $parameterName) {
-                return $propertyMetadata;
+                $properties[] = $propertyMetadata;
             }
         }
 
-        return null;
+        return $properties;
     }
 
     /**

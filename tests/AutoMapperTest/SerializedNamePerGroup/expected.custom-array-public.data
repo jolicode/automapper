@@ -1,0 +1,5 @@
+AutoMapper\Tests\AutoMapperTest\SerializedNamePerGroup\CustomMapping {
+  +ignored: "default"
+  +from: "from custom"
+  +to: "default"
+}
