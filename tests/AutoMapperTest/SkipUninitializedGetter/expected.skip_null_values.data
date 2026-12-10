@@ -1,0 +1,4 @@
+AutoMapper\Tests\AutoMapperTest\SkipUninitializedGetter\Article {
+  +title: "new title"
+  +description: "original description"
+}
