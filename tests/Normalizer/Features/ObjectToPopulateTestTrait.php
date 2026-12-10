@@ -15,6 +15,8 @@ namespace AutoMapper\Tests\Normalizer\Features;
 
 use AutoMapper\Tests\Fixtures\Normalizer\DeepObjectPopulateChildDummy;
 use AutoMapper\Tests\Fixtures\Normalizer\DeepObjectPopulateParentDummy;
+use AutoMapper\Tests\Fixtures\Normalizer\PopulateEntityDummy;
+use AutoMapper\Tests\Fixtures\Normalizer\PopulateInputDummy;
 use AutoMapper\Tests\Fixtures\Normalizer\ProxyDummy;
 use AutoMapper\Tests\Fixtures\Normalizer\ToBeProxyfiedDummy;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -100,5 +102,21 @@ trait ObjectToPopulateTestTrait
 
         $this->assertSame('bar-new', $parent->getChild()->bar);
         $this->assertSame('foo-old', $parent->getChild()->foo);
+    }
+
+    public function testObjectToPopulateOfAnotherClassIsIgnored(): void
+    {
+        $entity = new PopulateEntityDummy();
+
+        $input = $this->getDenormalizerForObjectToPopulate()->denormalize(
+            ['title' => 'updated'],
+            PopulateInputDummy::class,
+            null,
+            ['object_to_populate' => $entity, 'deep_object_to_populate' => true]
+        );
+
+        $this->assertInstanceOf(PopulateInputDummy::class, $input);
+        $this->assertSame('updated', $input->title);
+        $this->assertSame('original', $entity->title);
     }
 }
