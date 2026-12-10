@@ -35,6 +35,7 @@ readonly class Configuration implements ConfigurationInterface
                 ->booleanNode('allow_readonly_target_to_populate')->defaultFalse()->end()
                 ->booleanNode('discriminator_type_from_object')->defaultNull()->end()
                 ->booleanNode('union_tries_each_class')->defaultNull()->end()
+                ->booleanNode('properties_in_declaration_order')->defaultFalse()->info('Map the properties in their declaration order, instead of sorting them by name.')->end()
                 ->arrayNode('normalizer')
                     ->children()
                         ->booleanNode('enabled')->defaultFalse()->end()

@@ -217,11 +217,13 @@ final class MetadataFactory
 
         foreach ($mapperEvent->properties as $propertyEvent) {
             $this->eventDispatcher->dispatch($propertyEvent);
+            $replacedKey = null;
 
-            foreach ($propertyEvents as $propertyEventExisting) {
+            foreach ($propertyEvents as $existingKey => $propertyEventExisting) {
                 if ($propertyEventExisting->source->property === $propertyEvent->source->property && $propertyEventExisting->isFromDefaultExtractor && !$propertyEventExisting->ignored) {
                     $propertyEventExisting->ignored = true;
                     $propertyEventExisting->ignoreReason = 'Default property is ignored because a custom property is defined.';
+                    $replacedKey ??= $existingKey;
 
                     foreach ($propertyEventExisting->variants as $variant) {
                         $variant->ignored = true;
@@ -239,11 +241,25 @@ final class MetadataFactory
                 }
             }
 
-            $propertyEvents[$key] = $propertyEvent;
+            if (null !== $replacedKey && $key === $propertyEvent->target->property && !isset($propertyEvents[$key])) {
+                // a renamed property keeps the position of the property it replaces, the repeated writes of the
+                // ObjectMapper stay after the first one
+                $position = array_search($replacedKey, array_keys($propertyEvents), true) + 1;
+                $propertyEvents = \array_slice($propertyEvents, 0, $position, true) + [$key => $propertyEvent] + \array_slice($propertyEvents, $position, null, true);
+            } else {
+                $propertyEvents[$key] = $propertyEvent;
+            }
         }
 
-        // Sort transformations by property name, to ensure consistent order, and easier debugging
-        ksort($propertyEvents, SORT_NATURAL);
+        if ($this->configuration->propertiesInDeclarationOrder) {
+            // the keyword properties are written first, sorted by name like the JSON-LD "@context", "@id" and "@type"
+            $keywordPropertyEvents = array_filter($propertyEvents, static fn (string|int $key): bool => str_starts_with((string) $key, '@'), \ARRAY_FILTER_USE_KEY);
+            ksort($keywordPropertyEvents, SORT_NATURAL);
+            $propertyEvents = $keywordPropertyEvents + $propertyEvents;
+        } else {
+            // Sort transformations by property name, to ensure consistent order, and easier debugging
+            ksort($propertyEvents, SORT_NATURAL);
+        }
 
         // nested objects merged into the target are mapped first, so the values of the source itself win over them
         $propertyEvents = [

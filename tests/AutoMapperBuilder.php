@@ -35,6 +35,7 @@ class AutoMapperBuilder
         ?ClassMetadataFactoryInterface $classMetadataFactory = null,
         bool $unionTriesEachClass = false,
         bool $objectMapperNestedTransformReceivesSource = false,
+        bool $propertiesInDeclarationOrder = false,
     ): AutoMapper {
         $skipCacheRemove = $_SERVER['SKIP_CACHE_REMOVE'] ?? false;
 
@@ -52,6 +53,7 @@ class AutoMapperBuilder
             discriminatorTypeFromObject: $discriminatorTypeFromObject,
             unionTriesEachClass: $unionTriesEachClass,
             objectMapperNestedTransformReceivesSource: $objectMapperNestedTransformReceivesSource,
+            propertiesInDeclarationOrder: $propertiesInDeclarationOrder,
         );
 
         return AutoMapper::create(
