@@ -44,6 +44,7 @@ use Symfony\Component\Uid\AbstractUid;
  *     allow_readonly_target_to_populate: bool,
  *     discriminator_type_from_object: bool|null,
  *     union_tries_each_class: bool|null,
+ *     properties_in_declaration_order: bool,
  *     normalizer: array{
  *         enabled: bool,
  *         only_registered_mapping: bool,
@@ -101,6 +102,7 @@ class AutoMapperExtension extends Extension
             ->setArgument('$allowReadOnlyTargetToPopulate', $config['allow_readonly_target_to_populate'])
             ->setArgument('$discriminatorTypeFromObject', $config['discriminator_type_from_object'])
             ->setArgument('$unionTriesEachClass', $config['union_tries_each_class'])
+            ->setArgument('$propertiesInDeclarationOrder', $config['properties_in_declaration_order'])
             ->setArgument('$objectMapperNestedTransformReceivesSource', $config['object_mapper_nested_transform_receives_source'])
             ->setArgument('$reloadStrategy', $reloadStrategy = FileReloadStrategy::from($config['loader']['reload_strategy'] ?? (
                 $container->getParameter('kernel.debug') ? FileReloadStrategy::ALWAYS->value : FileReloadStrategy::NEVER->value

@@ -46,4 +46,9 @@ class ConfigurationTest extends TestCase
     {
         self::assertTrue((new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false, objectMapperNestedTransformReceivesSource: true))->objectMapperNestedTransformReceivesSource);
     }
+
+    public function testPropertiesAreSortedByNameByDefault(): void
+    {
+        self::assertFalse((new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false, objectMapperNestedTransformReceivesSource: false))->propertiesInDeclarationOrder);
+    }
 }

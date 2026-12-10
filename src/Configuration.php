@@ -89,6 +89,10 @@ final readonly class Configuration
          * Not setting it is deprecated, it defaults to false and will default to true in 11.0.
          */
         ?bool $objectMapperNestedTransformReceivesSource = null,
+        /**
+         * Map the properties in their declaration order, instead of sorting them by name.
+         */
+        public bool $propertiesInDeclarationOrder = false,
     ) {
         if (null === $discriminatorTypeFromObject) {
             trigger_deprecation('jolicode/automapper', '10.4', 'Not setting the "%s" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', 'discriminatorTypeFromObject');

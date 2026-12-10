@@ -1,0 +1,8 @@
+[
+  "@id" => "/products/42"
+  "@type" => "Product"
+  "color" => "red"
+  "price" => 9.99
+  "reference" => 42
+  "title" => "Lamp"
+]
