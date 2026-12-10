@@ -175,6 +175,66 @@ class ApiPlatformTest extends BaseApiTestCase
         $this->assertSame('/books/1', $response->toArray()['book']);
     }
 
+    public function testGetOutputDtoItemInJsonLd(): void
+    {
+        $response = static::createClient()->request('GET', '/movies/1', ['headers' => ['Accept' => 'application/ld+json']]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertEquals([
+            '@context' => '/contexts/Movie',
+            '@id' => '/movies/1',
+            '@type' => 'https://schema.org/Movie',
+            'reference' => 1,
+            'title' => 'Cléo from 5 to 7',
+            'director' => [
+                '@id' => '/directors/7',
+                '@type' => 'Director',
+                'id' => 7,
+                'name' => 'Agnès Varda',
+            ],
+        ], $response->toArray());
+    }
+
+    public function testGetOutputDtoCollectionInJsonLd(): void
+    {
+        $response = static::createClient()->request('GET', '/movies', ['headers' => ['Accept' => 'application/ld+json']]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonContains([
+            '@context' => '/contexts/Movie',
+            '@id' => '/movies',
+            '@type' => 'Collection',
+            'totalItems' => 1,
+        ]);
+        $this->assertEquals([
+            '@id' => '/movies/1',
+            '@type' => 'https://schema.org/Movie',
+            'reference' => 1,
+            'title' => 'Cléo from 5 to 7',
+            'director' => [
+                '@id' => '/directors/7',
+                '@type' => 'Director',
+                'id' => 7,
+                'name' => 'Agnès Varda',
+            ],
+        ], $response->toArray()['member'][0]);
+    }
+
+    public function testGetOutputDtoInJson(): void
+    {
+        $response = static::createClient()->request('GET', '/movies/1', ['headers' => ['Accept' => 'application/json']]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertEquals([
+            'reference' => 1,
+            'title' => 'Cléo from 5 to 7',
+            'director' => [
+                'id' => 7,
+                'name' => 'Agnès Varda',
+            ],
+        ], $response->toArray());
+    }
+
     /**
      * API Platform 5 no longer appends "; charset=utf-8" to JSON based media types.
      */
