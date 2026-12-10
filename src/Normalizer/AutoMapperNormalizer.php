@@ -74,8 +74,15 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
      */
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
+        $autoMapperContext = $this->createAutoMapperContext($format, $context);
+
+        // like the Symfony ObjectNormalizer, an object to populate of another class is ignored
+        if (\array_key_exists(MapperContext::TARGET_TO_POPULATE, $autoMapperContext) && !$autoMapperContext[MapperContext::TARGET_TO_POPULATE] instanceof $type) {
+            unset($autoMapperContext[MapperContext::TARGET_TO_POPULATE]);
+        }
+
         try {
-            return $this->autoMapper->map($data, $type, $this->createAutoMapperContext($format, $context));
+            return $this->autoMapper->map($data, $type, $autoMapperContext);
         } catch (CircularReferenceException $e) {
             throw new SymfonyCircularReferenceException($e->getMessage(), $e->getCode(), $e);
         } catch (MissingConstructorArgumentsException $e) {
