@@ -9,6 +9,7 @@ use AutoMapper\AttributeReference\Reference;
 use AutoMapper\Exception\CompileException;
 use AutoMapper\Extractor\ArrayReadAccessor;
 use AutoMapper\Extractor\NestedReadAccessor;
+use AutoMapper\Extractor\PropertyReadAccessor;
 use AutoMapper\MapperContext;
 use AutoMapper\Metadata\GeneratorMetadata;
 use AutoMapper\Metadata\PropertyMetadata;
@@ -53,6 +54,7 @@ final readonly class PropertyConditionsGenerator
 
         if (!$onlyExists) {
             $conditions[] = $this->isAllowedAttribute($metadata, $propertyMetadata);
+            $conditions[] = $this->skipUninitializedValue($metadata, $propertyMetadata);
 
             if (!$propertyMetadata->disableGroupsCheck) {
                 $sourceDefaultGroups = $this->defaultGroups($metadata->mapperMetadata->isSourceArrayLike() ? null : $metadata->mapperMetadata->source);
@@ -186,8 +188,96 @@ final readonly class PropertyConditionsGenerator
                 'uses' => [new Expr\ClosureUse($variableRegistry->getSourceInput()), new Expr\ClosureUse($variableRegistry->getContext())],
                 'stmts' => [new Stmt\Return_($propertyMetadata->source->accessor->getIsNullExpression($variableRegistry->getSourceInput()))],
             ])),
-            new Arg($propertyMetadata->source->accessor->getIsUndefinedExpression($variableRegistry->getSourceInput())),
+            new Arg($this->isUndefinedExpression($metadata, $propertyMetadata)),
         ]);
+    }
+
+    /**
+     * Without attributes checking, the `skip_uninitialized_values` option is still honored for the source properties
+     * which can be uninitialized: the typed ones without default value.
+     *
+     * ```php
+     * !($context['skip_uninitialized_values'] ?? false) || array_key_exists('propertyName', (array) $source)
+     * ```
+     */
+    private function skipUninitializedValue(GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata): ?Expr
+    {
+        $accessor = $propertyMetadata->source->accessor;
+
+        if ($metadata->checkAttributes || !$accessor instanceof PropertyReadAccessor) {
+            return null;
+        }
+
+        $reflectionProperty = $this->reflectionProperty($metadata->mapperMetadata->source, $accessor->property);
+
+        if (null === $reflectionProperty || !$this->canBeUninitialized($reflectionProperty)) {
+            return null;
+        }
+
+        return new Expr\BinaryOp\BooleanOr(
+            new Expr\BooleanNot(new Expr\BinaryOp\Coalesce(
+                new Expr\ArrayDimFetch($metadata->variableRegistry->getContext(), new Scalar\String_(MapperContext::SKIP_UNINITIALIZED_VALUES)),
+                new Expr\ConstFetch(new Name('false')),
+            )),
+            $this->isInitializedExpression($metadata, $reflectionProperty),
+        );
+    }
+
+    /**
+     * Whether the source property is undefined, given to `MapperContext::isAllowedAttribute()`.
+     *
+     * A private property is checked by its mangled name in the object array, so a property initialized to `null`
+     * is not mistaken for an uninitialized one, and is never undefined when it cannot be uninitialized.
+     */
+    private function isUndefinedExpression(GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata): Expr
+    {
+        $accessor = $propertyMetadata->source->accessor;
+        \assert(null !== $accessor);
+
+        if ($accessor instanceof PropertyReadAccessor && $accessor->private && null !== $reflectionProperty = $this->reflectionProperty($metadata->mapperMetadata->source, $accessor->property)) {
+            return $this->canBeUninitialized($reflectionProperty)
+                ? new Expr\BooleanNot($this->isInitializedExpression($metadata, $reflectionProperty))
+                : new Expr\ConstFetch(new Name('false'));
+        }
+
+        return $accessor->getIsUndefinedExpression($metadata->variableRegistry->getSourceInput());
+    }
+
+    /**
+     * ```php
+     * array_key_exists("\0ClassName\0propertyName", (array) $source)
+     * ```.
+     */
+    private function isInitializedExpression(GeneratorMetadata $metadata, \ReflectionProperty $reflectionProperty): Expr
+    {
+        $key = match (true) {
+            $reflectionProperty->isPrivate() => "\0" . $reflectionProperty->getDeclaringClass()->getName() . "\0" . $reflectionProperty->getName(),
+            $reflectionProperty->isProtected() => "\0*\0" . $reflectionProperty->getName(),
+            default => $reflectionProperty->getName(),
+        };
+
+        return new Expr\FuncCall(new Name('array_key_exists'), [
+            new Arg(new Scalar\String_($key, $reflectionProperty->isPublic() ? [] : ['kind' => Scalar\String_::KIND_DOUBLE_QUOTED])),
+            new Arg(new Expr\Cast\Array_($metadata->variableRegistry->getSourceInput())),
+        ]);
+    }
+
+    private function reflectionProperty(string $class, string $property): ?\ReflectionProperty
+    {
+        if (\stdClass::class === $class || !class_exists($class)) {
+            return null;
+        }
+
+        try {
+            return new \ReflectionProperty($class, $property);
+        } catch (\ReflectionException) {
+            return null;
+        }
+    }
+
+    private function canBeUninitialized(\ReflectionProperty $reflectionProperty): bool
+    {
+        return $reflectionProperty->hasType() && !$reflectionProperty->hasDefaultValue() && !$reflectionProperty->isPromoted();
     }
 
     /**
