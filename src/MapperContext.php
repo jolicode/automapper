@@ -334,6 +334,36 @@ class MapperContext
     }
 
     /**
+     * Whether a value read through a getter is undefined because the getter accesses an uninitialized typed property.
+     *
+     * The getter is only called when the `skip_uninitialized_values` option is set, as the value is otherwise never
+     * considered undefined.
+     *
+     * @param MapperContextArray $context
+     * @param \Closure(): mixed  $read
+     *
+     * @internal
+     */
+    public static function isUninitializedValue(array $context, \Closure $read): bool
+    {
+        if (!($context[self::SKIP_UNINITIALIZED_VALUES] ?? false)) {
+            return false;
+        }
+
+        try {
+            $read();
+        } catch (\Error $e) {
+            if (str_starts_with($e->getMessage(), 'Typed property') && str_ends_with($e->getMessage(), 'must not be accessed before initialization')) {
+                return true;
+            }
+
+            throw $e;
+        }
+
+        return false;
+    }
+
+    /**
      * Clone context with a incremented depth.
      *
      * @param MapperContextArray $context
