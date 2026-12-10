@@ -14,3 +14,29 @@ You have to enable the `api_platform` option in the configuration to use this fe
 
 If you have custom normalizer with some logic inside you will have to convert this logic with our library way of doing things.
 [See our migrate guide](migrate.md) for more information.
+
+## Output DTOs
+
+When an operation declares an `output` class, or when a class is mapped from a resource with `#[Mapper(source: ...)]`
+(or the ObjectMapper `#[Map(source: ...)]`), this class is written as the resource in JSON-LD, including when it is
+embedded in another object:
+
+* its `@id` is the IRI of the item operation of the resource, built from the identifiers of the DTO: the properties
+  marked with `#[ApiProperty(identifier: true)]`, or else the properties named as the identifiers of the resource;
+* its `@type` is the type of the resource, and its `@context` the context of the resource.
+
+```php
+#[ApiResource(operations: [new Get(), new GetCollection()], output: BookOutput::class)]
+class Book
+{
+    public ?int $id = null;
+}
+
+class BookOutput
+{
+    #[ApiProperty(identifier: true)]
+    public int $reference;
+}
+```
+
+The DTO does not need to be a resource.

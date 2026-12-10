@@ -19,6 +19,7 @@ automapper:
   mapping:
     paths:
       - '%kernel.project_dir%/App/Api/Entity'
+      - '%kernel.project_dir%/App/Api/Dto'
     mappers:
       - { source: 'AutoMapper\Tests\Bundle\Resources\App\Entity\NestedObject', target: 'array' }
       - { source: 'AutoMapper\Tests\Bundle\Resources\App\Entity\AddressDTO', target: 'array', reverse: true }
