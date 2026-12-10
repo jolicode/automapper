@@ -39,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `AutoMapperNormalizer` ignores an `object_to_populate` which is not an instance of the denormalized class, like
   the Symfony `ObjectNormalizer`, instead of writing the data on it (e.g. the entity loaded by API Platform for an
   operation with an `input` DTO)
+- Honor `MapperContext::SKIP_UNINITIALIZED_VALUES` when attributes checking is disabled, instead of failing on an
+  uninitialized typed property (the ObjectMapper always sets it); a private property initialized to `null` is no longer
+  skipped as uninitialized
 
 ### Deprecated
 - Not setting the `discriminatorTypeFromObject` configuration option (`discriminator_type_from_object` in the bundle) is deprecated, it will default to `true` in 11.0

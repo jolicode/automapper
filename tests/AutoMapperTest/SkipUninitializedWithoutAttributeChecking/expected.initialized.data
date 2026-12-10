@@ -1,0 +1,5 @@
+AutoMapper\Tests\AutoMapperTest\SkipUninitializedWithoutAttributeChecking\Article {
+  +title: "new title"
+  +description: "original description"
+  +summary: null
+}
