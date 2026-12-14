@@ -72,4 +72,21 @@ final readonly class ClassDiscriminatorResolver
 
         return $mappers;
     }
+
+    /**
+     * Returns the mapper of the default type, used when the discriminator property is missing from the source.
+     */
+    public function getDefaultMapper(GeneratorMetadata $metadata, bool $fromSource): ?MapperDependency
+    {
+        $discriminator = $fromSource ? $metadata->sourceDiscriminator : $metadata->targetDiscriminator;
+
+        if (null === $discriminator?->defaultType) {
+            return null;
+        }
+
+        return array_find(
+            $this->getMappersList($metadata, $fromSource),
+            static fn (MapperDependency $mapper) => $mapper->type === $discriminator->defaultType,
+        );
+    }
 }

@@ -78,6 +78,7 @@ final readonly class ClassDiscriminatorListener
                 $event->targetDiscriminator = new Discriminator(
                     mapping: $classDiscriminatorMappingTarget->getTypesMapping(),
                     propertyName: $classDiscriminatorMappingTarget->getTypeProperty(),
+                    defaultType: $classDiscriminatorMappingTarget->getDefaultType(),
                 );
             }
 
