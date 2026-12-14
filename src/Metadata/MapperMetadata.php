@@ -129,10 +129,44 @@ class MapperMetadata
         return $hash;
     }
 
+    /**
+     * The type of the source to use in the PHPDoc of the generated mapper.
+     */
+    public function getSourceDocType(): string
+    {
+        return $this->formatDocType($this->source, $this->sourceReflectionClass);
+    }
+
+    /**
+     * The type of the target to use in the PHPDoc of the generated mapper.
+     */
+    public function getTargetDocType(): string
+    {
+        return $this->formatDocType($this->target, $this->targetReflectionClass);
+    }
+
+    /**
+     * @param \ReflectionClass<object>|null $reflectionClass
+     */
+    private function formatDocType(string $name, ?\ReflectionClass $reflectionClass): string
+    {
+        if ('array' === $name) {
+            return $name;
+        }
+
+        // An anonymous class cannot be referenced by name
+        if ($reflectionClass?->isAnonymous()) {
+            return 'object';
+        }
+
+        return '\\' . $name;
+    }
+
     private function formatSourceTarget(string $name, bool $isAnonymous): string
     {
         if ($isAnonymous) {
-            return 'Anonymous';
+            // The name of an anonymous class contains its file, line and position, which makes it unique and stable
+            return 'Anonymous_' . hash('xxh128', $name);
         }
 
         return str_replace('\\', '_', $name);

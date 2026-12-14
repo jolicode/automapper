@@ -174,7 +174,7 @@ final readonly class MapperGenerator
             ->setDocComment(
                 \sprintf(
                     '/** @param %s $%s */',
-                    $metadata->mapperMetadata->source === 'array' ? $metadata->mapperMetadata->source : '\\' . $metadata->mapperMetadata->source,
+                    $metadata->mapperMetadata->getSourceDocType(),
                     'value'
                 )
             )
@@ -264,7 +264,7 @@ final readonly class MapperGenerator
             ->setDocComment(
                 \sprintf(
                     '/** @param %s $%s */',
-                    '\\' . $metadata->mapperMetadata->source,
+                    $metadata->mapperMetadata->getSourceDocType(),
                     'value'
                 )
             )
