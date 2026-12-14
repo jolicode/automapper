@@ -31,10 +31,17 @@ dates, and takes precedence over it.
 $target = $autoMapper->map($source, 'array', [MapperContext::DATETIME_TIMEZONE => 'Europe/Paris']);
 ```
 
-A `\DateInterval` mapped to a `string` property is written as its ISO 8601 duration (`P1Y2M3DT4H5M6S`), the format
-can be changed with `MapperContext::DATEINTERVAL_FORMAT` (see
-[`DateInterval::format()`](https://www.php.net/manual/dateinterval.format.php)). A string mapped to a `\DateInterval`
-property must be an ISO 8601 duration, optionally signed.
+Like the Symfony serializer, a `\DateInterval` mapped to an array or to a `string` property is written as its
+ISO 8601 duration (`P1Y2M3DT4H5M6S`), the format can be changed with `MapperContext::DATEINTERVAL_FORMAT` (the
+`dateinterval_format` option of the Symfony serializer, see
+[`DateInterval::format()`](https://www.php.net/manual/dateinterval.format.php)). A string read from an array or from a
+`string` property into a `\DateInterval` property must be an ISO 8601 duration matching this format: with the default
+`%rP%yY%mM%dDT%hH%iM%sS` format, a negative duration starts with `-`, and a `%RP...` format requires a `+` or `-` sign.
+
+A `\DateTimeZone` mapped to an array or to a `string` property is written as its name (`Europe/Paris`, `+02:00`),
+and created back from it.
+
+Mapped to another `\DateInterval` or `\DateTimeZone` property, the interval is cloned and the timezone is copied.
 
 > [!NOTE]
 > Be aware that by using AutoMapper context, any `#[MapTo]`, `#[MapFrom]`, `#[Mapper]` attribute or bundle configuration 

@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   starting with `@`, like the JSON-LD keywords, stay first)
 
 ### Fixed
+- Map the `\DateInterval` and `\DateTimeZone` properties to and from strings when mapping to and from an array, like
+  the Symfony normalizers (`dateinterval_format` included), and map them between objects instead of skipping them
 - Honour the `skip_uninitialized_values` option when a getter of the source reads an uninitialized typed
   property, instead of throwing an error
 - Stream `BcMath\Number` and `GMP` properties as numeric strings with the JSON streamer, map them from

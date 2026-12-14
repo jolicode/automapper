@@ -12,7 +12,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * Maps a \DateInterval from and to its ISO 8601 duration string, like the Symfony serializer and
- * JsonStreamer do.
+ * JsonStreamer do, and clones it when mapped to another \DateInterval.
  *
  * @internal
  */
@@ -20,7 +20,11 @@ final class DateIntervalTransformerFactory implements TransformerFactoryInterfac
 {
     public function getTransformer(SourcePropertyMetadata $source, TargetPropertyMetadata $target, MapperMetadata $mapperMetadata): ?TransformerInterface
     {
-        // like the date times, only from or to a string: the other mappings keep their behavior
+        // a \DateInterval is mutable: the target gets its own instance
+        if ($this->isDateInterval($source->type) && $this->isDateInterval($target->type)) {
+            return new CloneTransformer(\DateInterval::class);
+        }
+
         if ($this->isDateInterval($source->type) && $target->type?->isIdentifiedBy(TypeIdentifier::STRING)) {
             return new DateIntervalToStringTransformer();
         }

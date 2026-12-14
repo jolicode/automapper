@@ -1,0 +1,9 @@
+[
+  "sameInterval" => false
+  "sameNullableInterval" => false
+  "nullableInterval" => "+ 0Y 0M 0D 0H 30M 0S"
+  "nullableTimezone" => "+02:00"
+  "sameTimezone" => true
+  "timezone" => "Europe/Paris"
+  "interval" => "- 1Y 2M 3D 4H 5M 6S"
+]
