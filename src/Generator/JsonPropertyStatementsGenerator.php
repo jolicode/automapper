@@ -73,7 +73,11 @@ final readonly class JsonPropertyStatementsGenerator
             new Scalar\String_('"' . $this->escapeKey($propertyMetadata->target->property) . '":'),
         );
 
-        $propStatements = $this->propertyStatements($metadata, $propertyMetadata, $fieldValueExpr, $keyPrefix);
+        $propStatements = PropertyContextStatementsGenerator::wrap(
+            $variableRegistry,
+            $propertyMetadata,
+            $this->propertyStatements($metadata, $propertyMetadata, $fieldValueExpr, $keyPrefix),
+        );
 
         $condition = $this->propertyConditionsGenerator->generate($metadata, $propertyMetadata);
 

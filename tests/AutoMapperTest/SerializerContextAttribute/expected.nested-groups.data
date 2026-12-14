@@ -1,0 +1,10 @@
+[
+  "author" => [
+    "name" => "Jane"
+  ]
+  "writer" => [
+    "email" => "jane@example.com"
+    "name" => "Jane"
+  ]
+  "title" => "Title"
+]

@@ -57,6 +57,44 @@ class Source
 
 [More information on the MaxDepth attribute](https://symfony.com/doc/current/components/serializer.html#handling-serialization-depth)
 
+### `#[Context]`
+
+The Symfony Serializer `#[Context]` attribute adds some options to the context used when mapping a property, and its
+children. It can be put on a property, a promoted constructor parameter, an accessor or a class (then it applies to all
+the properties declared in this class).
+
+```php
+use Symfony\Component\Serializer\Attribute\Context;
+use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
+
+class Source
+{
+    #[Context([DateTimeNormalizer::FORMAT_KEY => 'Y-m-d'])]
+    #[Context(normalizationContext: [DateTimeNormalizer::FORMAT_KEY => 'Y-m-d H:i'], groups: ['extended'])]
+    public \DateTimeImmutable $date;
+
+    // the nested object is mapped with the `author` group
+    #[Context(normalizationContext: ['groups' => ['author']])]
+    public Author $author;
+}
+```
+
+Like with the Serializer:
+
+* the options of the attribute replace the ones of the context;
+* the `normalizationContext` is used when mapping to an array, and the `denormalizationContext` when mapping from an
+  array, they replace the common `context` in this direction;
+* the options not bound to any group are applied first, then the ones bound to each group of the context;
+* the options of the Serializer are translated to the ones of the AutoMapper, like the [Normalizer Bridge](#normalizer-bridge) does.
+
+When mapping an object to another object, only the common `context` of the source and target properties is used, and
+it is ignored for a property which also has a `normalizationContext` or a `denormalizationContext`.
+
+The groups selecting the property, and its serialized name, are the groups of the context given to the mapper, not the
+ones that a `#[Context]` attribute adds.
+
+[More information on the Context attribute](https://symfony.com/doc/current/serializer.html#serializer-context)
+
 ### Name converters
 
 AutoMapper can use the Symfony Serializer name converters to convert the property names, when mapping to 

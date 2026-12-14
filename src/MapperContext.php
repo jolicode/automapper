@@ -427,6 +427,29 @@ class MapperContext
     }
 
     /**
+     * Adds the options of a property to the context: the ones applied whatever the groups (`*`), then the ones of each
+     * group of the context, the options of the property replacing the ones of the context.
+     *
+     * @internal
+     *
+     * @param MapperContextArray                  $context
+     * @param array<string, array<string, mixed>> $propertyContexts
+     *
+     * @return MapperContextArray
+     */
+    public static function withPropertyContext(array $context, array $propertyContexts): array
+    {
+        $propertyContext = $propertyContexts['*'] ?? [];
+
+        foreach ((array) ($context[self::GROUPS] ?? []) as $group) {
+            $propertyContext = array_merge($propertyContext, $propertyContexts[$group] ?? []);
+        }
+
+        /** @var MapperContextArray */
+        return array_merge($context, $propertyContext);
+    }
+
+    /**
      * @param MapperContextArray $context
      */
     public static function getForcedTimezone(array $context): ?\DateTimeZone

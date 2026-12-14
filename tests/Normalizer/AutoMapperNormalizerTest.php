@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AutoMapper\Tests\Normalizer;
 
+use AutoMapper\AutoMapper;
 use AutoMapper\AutoMapperInterface;
 use AutoMapper\AutoMapperRegistryInterface;
+use AutoMapper\Configuration;
 use AutoMapper\MapperContext;
 use AutoMapper\MapperInterface;
 use AutoMapper\Normalizer\AutoMapperNormalizer;
@@ -25,6 +27,10 @@ use AutoMapper\Tests\Normalizer\Features\ObjectToPopulateTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipNullValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipUninitializedValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\TypeEnforcementTestTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Serializer\Attribute\Context;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -287,6 +293,63 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         self::assertSame('2021-01-01 12:00:00 Europe/Paris', $object->dateTime->format('Y-m-d H:i:s e'));
     }
 
+    /**
+     * @param class-string $contextMetadataDummyClass
+     */
+    #[DataProvider('contextMetadataDummyProvider')]
+    public function testContextMetadataNormalize(string $contextMetadataDummyClass): void
+    {
+        $dummy = new $contextMetadataDummyClass();
+        $dummy->date = new \DateTimeImmutable('2011-07-28T08:44:00.123+00:00');
+
+        // unlike Symfony, the AutoMapper does not map the properties with groups when the context has no groups
+        self::assertEquals(['date' => '2011-07-28T08:44:00.123+00:00'], $this->normalizer->normalize($dummy, null, [
+            AbstractNormalizer::GROUPS => 'extended',
+        ]), 'a specific normalization context is used for this group');
+
+        self::assertEquals(['date' => '2011-07-28T08:44:00+00:00'], $this->normalizer->normalize($dummy, null, [
+            AbstractNormalizer::GROUPS => 'simple',
+        ]), 'base denormalization context is unchanged for this group');
+    }
+
+    /**
+     * @param class-string $contextMetadataDummyClass
+     */
+    #[DataProvider('contextMetadataDummyProvider')]
+    public function testContextMetadataContextDenormalize(string $contextMetadataDummyClass): void
+    {
+        // unlike Symfony, the AutoMapper does not map the properties with groups when the context has no groups
+        $dummy = $this->normalizer->denormalize(['date' => '2011-07-28T08:44:00+00:00'], ContextMetadataDummy::class, null, [
+            AbstractNormalizer::GROUPS => 'extended',
+        ]);
+        self::assertEquals(new \DateTimeImmutable('2011-07-28T08:44:00+00:00'), $dummy->date, 'base denormalization context is unchanged for this group');
+
+        $dummy = $this->normalizer->denormalize(['date' => '28/07/2011'], $contextMetadataDummyClass, null, [
+            AbstractNormalizer::GROUPS => 'simple',
+        ]);
+        self::assertEquals('2011-07-28', $dummy->date->format('Y-m-d'), 'a specific denormalization context is used for this group');
+    }
+
+    /**
+     * @return iterable<array{class-string}>
+     */
+    public static function contextMetadataDummyProvider(): iterable
+    {
+        yield [ContextMetadataDummy::class];
+        yield [ClassAndPropertyContextMetadataDummy::class];
+    }
+
+    public function testContextDenormalizeWithNameConverter(): void
+    {
+        $normalizer = new AutoMapperNormalizer(AutoMapper::create(
+            new Configuration(classPrefix: 'AutoMapperContextNaming_', discriminatorTypeFromObject: false, unionTriesEachClass: false, objectMapperNestedTransformReceivesSource: false),
+            nameConverter: new CamelCaseToSnakeCaseNameConverter(),
+        ));
+
+        $dummy = $normalizer->denormalize(['created_at' => '28/07/2011'], ContextMetadataNamingDummy::class);
+        self::assertEquals('2011-07-28', $dummy->createdAt->format('Y-m-d'));
+    }
+
     protected function getNormalizerForAttributes(): NormalizerInterface
     {
         return $this->normalizer;
@@ -371,4 +434,49 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
     {
         return $this->normalizer;
     }
+}
+
+class ContextMetadataDummy
+{
+    /**
+     * @var \DateTimeImmutable
+     */
+    #[Groups(['extended', 'simple'])]
+    #[Context([DateTimeNormalizer::FORMAT_KEY => \DateTimeInterface::RFC3339])]
+    #[Context(
+        normalizationContext: [DateTimeNormalizer::FORMAT_KEY => \DateTimeInterface::RFC3339_EXTENDED],
+        groups: ['extended'],
+    )]
+    #[Context(
+        denormalizationContext: [DateTimeNormalizer::FORMAT_KEY => 'd/m/Y'],
+        groups: ['simple'],
+    )]
+    public $date;
+}
+
+#[Context(context: [DateTimeNormalizer::FORMAT_KEY => \DateTimeInterface::RFC3339])]
+#[Context(
+    context: [DateTimeNormalizer::FORMAT_KEY => \DateTimeInterface::RFC3339_EXTENDED],
+    groups: ['extended'],
+)]
+class ClassAndPropertyContextMetadataDummy
+{
+    /**
+     * @var \DateTimeImmutable
+     */
+    #[Groups(['extended', 'simple'])]
+    #[Context(
+        denormalizationContext: [DateTimeNormalizer::FORMAT_KEY => 'd/m/Y'],
+        groups: ['simple'],
+    )]
+    public $date;
+}
+
+class ContextMetadataNamingDummy
+{
+    /**
+     * @var \DateTimeImmutable
+     */
+    #[Context([DateTimeNormalizer::FORMAT_KEY => 'd/m/Y'])]
+    public $createdAt;
 }

@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a `propertiesInDeclarationOrder` configuration option (`properties_in_declaration_order` in the bundle) to map
   the properties in their declaration order, like the Symfony Serializer, instead of sorting them by name (the keys
   starting with `@`, like the JSON-LD keywords, stay first)
+- Honour the Symfony Serializer `#[Context]` attribute on properties, accessors, promoted constructor parameters and
+  classes, e.g. to change the `datetime_format` or the `groups` used for a property and its children
 
 ### Fixed
 - Honour the `skip_uninitialized_values` option when a getter of the source reads an uninitialized typed
