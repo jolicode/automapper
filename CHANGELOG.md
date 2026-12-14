@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   starting with `@`, like the JSON-LD keywords, stay first)
 
 ### Fixed
+- Honour the Symfony Serializer `*` group: a context with the `*` group maps all the properties, with or without
+  groups, except the ones of the ignored groups
 - Honour the `skip_uninitialized_values` option when a getter of the source reads an uninitialized typed
   property, instead of throwing an error
 - Stream `BcMath\Number` and `GMP` properties as numeric strings with the JSON streamer, map them from

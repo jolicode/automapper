@@ -34,6 +34,11 @@ use function AutoMapper\PhpParser\create_scalar_int;
  */
 final readonly class PropertyConditionsGenerator
 {
+    /**
+     * The group of the context allowing all the properties, like with the Symfony Serializer.
+     */
+    private const string WILDCARD_GROUP = '*';
+
     private Parser $parser;
 
     public function __construct(
@@ -358,10 +363,10 @@ final readonly class PropertyConditionsGenerator
     }
 
     /**
-     * When there is groups associated we check if the context has the same groups.
+     * When there is groups associated we check if the context has the same groups, or the `*` wildcard group.
      *
      * ```php
-     * (null !== $context[MapperContext::GROUPS] ?? null && array_intersect($context[MapperContext::GROUPS] ?? [], ['group1', 'group2']))
+     * (null !== $context[MapperContext::GROUPS] ?? null && array_intersect($context[MapperContext::GROUPS] ?? [], ['group1', 'group2', '*']))
      * ```
      *
      * When some of the groups are default groups, the `enable_default_groups` option also allows them through any
@@ -388,7 +393,7 @@ final readonly class PropertyConditionsGenerator
                     new Expr\Array_()
                 )
             ),
-            self::contextGroupsIntersect($variableRegistry, $groups),
+            self::contextGroupsIntersect($variableRegistry, [...$groups, self::WILDCARD_GROUP]),
         );
 
         if (!array_intersect($groups, $defaultGroups)) {
@@ -485,6 +490,12 @@ final readonly class PropertyConditionsGenerator
      * (!array_key_exists(MapperContext::GROUPS, $context) || !$context[MapperContext::GROUPS])
      * ```
      *
+     * The `*` wildcard group allows the properties without groups too.
+     *
+     * ```php
+     * || array_intersect($context[MapperContext::GROUPS] ?? [], ['*'])
+     * ```
+     *
      * With the `enable_default_groups` option, the property is in the default groups.
      *
      * ```php
@@ -511,7 +522,10 @@ final readonly class PropertyConditionsGenerator
                     new Expr\ArrayDimFetch($metadata->variableRegistry->getContext(), new Scalar\String_(MapperContext::GROUPS))
                 )
             ),
-            $this->defaultGroupsCheck($metadata->variableRegistry, $defaultGroups),
+            new Expr\BinaryOp\BooleanOr(
+                self::contextGroupsIntersect($metadata->variableRegistry, [self::WILDCARD_GROUP]),
+                $this->defaultGroupsCheck($metadata->variableRegistry, $defaultGroups),
+            ),
         );
     }
 
