@@ -9,6 +9,7 @@ use AutoMapper\MapperContext;
 use AutoMapper\Metadata\PropertyMetadata;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar;
 use Symfony\Component\TypeInfo\Type;
@@ -71,6 +72,10 @@ final class ObjectTransformer implements TransformerInterface, DependentTransfor
             );
         } elseif ($existingValue !== null) {
             $newContextArgs[] = new Arg($existingValue);
+        }
+
+        if (null !== $propertyMapping->attributeAlias) {
+            $newContextArgs[] = new Arg(new Scalar\String_($propertyMapping->attributeAlias), name: new Identifier('alias'));
         }
 
         /*

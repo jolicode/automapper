@@ -1,0 +1,8 @@
+AutoMapper\Tests\AutoMapperTest\AllowedAttributesSerializedName\Project {
+  +subproject: 1
+  +name: "foo"
+  +child: AutoMapper\Tests\AutoMapperTest\AllowedAttributesSerializedName\Child {
+    +childName: null
+    +other: "baz"
+  }
+}

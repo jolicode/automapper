@@ -378,6 +378,8 @@ final class MetadataFactory
                 $propertyMappedEvent->identifier ?? false,
                 $propertyMappedEvent->requiredGroups,
                 $propertyMappedEvent->excludedGroups,
+                // when denormalizing, the context attributes may be given with the PHP property names
+                $mapperMetadata->isSourceArrayLike() && !$mapperMetadata->isTargetArrayLike() && $sourcePropertyMetadata->property !== $targetPropertyMetadata->property ? $targetPropertyMetadata->property : null,
             );
         }
 

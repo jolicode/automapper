@@ -20,6 +20,8 @@ final class PropertyMetadata
      * @param string[]|null $groups
      * @param string[]|null $requiredGroups groups of which at least one must be in the context, on top of the other groups checks
      * @param string[]|null $excludedGroups groups of which none must be in the context
+     * @param string|null   $attributeAlias other name matched by the `attributes` and `ignored_attributes` context
+     *                                      options: the PHP property name when denormalizing a renamed array key
      */
     public function __construct(
         public readonly SourcePropertyMetadata $source,
@@ -34,6 +36,7 @@ final class PropertyMetadata
         public bool $identifier = false,
         public ?array $requiredGroups = null,
         public ?array $excludedGroups = null,
+        public ?string $attributeAlias = null,
     ) {
     }
 }
