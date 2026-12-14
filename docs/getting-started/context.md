@@ -54,6 +54,9 @@ match `Default` and the short names of both classes.
 
 Requesting only other groups still excludes the properties without groups.
 
+Since they are in the default groups, ignoring `Default` or the short name of the class with the `ignored_groups` option
+also excludes the properties without groups.
+
 ### Allowed attributes
 
 Allowed attributes allow you to define a subset of properties that should be mapped. This is

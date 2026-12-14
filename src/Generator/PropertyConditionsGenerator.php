@@ -76,6 +76,7 @@ final readonly class PropertyConditionsGenerator
                 ])));
 
                 $conditions[] = $this->noGroupsCheck($metadata, $propertyMetadata, $defaultGroups);
+                $conditions[] = $this->ignoredDefaultGroupsCheck($metadata, $propertyMetadata, $defaultGroups);
             }
 
             $conditions[] = $this->maxDepthCheck($metadata, $propertyMetadata);
@@ -450,6 +451,43 @@ final readonly class PropertyConditionsGenerator
                 )
             ),
             $this->defaultGroupsCheck($metadata->variableRegistry, $defaultGroups),
+        );
+    }
+
+    /**
+     * With the `enable_default_groups` option, an ungrouped property is in the default groups, so ignoring one of them
+     * excludes it.
+     *
+     * ```php
+     * !(($context[MapperContext::ENABLE_DEFAULT_GROUPS] ?? false) && array_intersect($context[MapperContext::IGNORED_GROUPS] ?? [], ['Default', 'ClassName']))
+     * ```
+     *
+     * @param string[] $defaultGroups
+     */
+    private function ignoredDefaultGroupsCheck(GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata, array $defaultGroups): ?Expr
+    {
+        if ($propertyMetadata->groups || $propertyMetadata->target->groups || $propertyMetadata->source->groups) {
+            return null;
+        }
+
+        $context = $metadata->variableRegistry->getContext();
+
+        return new Expr\BooleanNot(
+            new Expr\BinaryOp\BooleanAnd(
+                new Expr\BinaryOp\Coalesce(
+                    new Expr\ArrayDimFetch($context, new Scalar\String_(MapperContext::ENABLE_DEFAULT_GROUPS)),
+                    new Expr\ConstFetch(new Name('false'))
+                ),
+                new Expr\FuncCall(new Name('array_intersect'), [
+                    new Arg(
+                        new Expr\BinaryOp\Coalesce(
+                            new Expr\ArrayDimFetch($context, new Scalar\String_(MapperContext::IGNORED_GROUPS)),
+                            new Expr\Array_()
+                        )
+                    ),
+                    new Arg(new Expr\Array_(array_map(static fn (string $group) => create_expr_array_item(new Scalar\String_($group)), $defaultGroups))),
+                ]),
+            )
         );
     }
 
