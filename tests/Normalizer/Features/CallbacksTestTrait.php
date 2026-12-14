@@ -2,15 +2,6 @@
 
 declare(strict_types=1);
 
-/*
- * This file is part of the Symfony package.
- *
- * (c) Fabien Potencier <fabien@symfony.com>
- *
- * For the full copyright and license information, please view the LICENSE
- * file that was distributed with this source code.
- */
-
 namespace AutoMapper\Tests\Normalizer\Features;
 
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -32,7 +23,9 @@ trait CallbacksTestTrait
     #[DataProvider('provideNormalizeCallbacks')]
     public function testNormalizeCallbacks($callbacks, $valueBar, $result): void
     {
-        self::markTestSkipped('Callbacks not supported.');
+        if (!\in_array($this->dataName(), ['Change a string'], true)) {
+            self::markTestSkipped('Handled by falling back to the ObjectNormalizer: callbacks');
+        }
 
         $normalizer = $this->getNormalizerForCallbacks();
 
@@ -45,7 +38,9 @@ trait CallbacksTestTrait
     #[DataProvider('provideNormalizeCallbacks')]
     public function testNormalizeCallbacksWithTypedProperty($callbacks, $valueBar, $result): void
     {
-        self::markTestSkipped('Callbacks not supported.');
+        if (!\in_array($this->dataName(), ['Change a string'], true)) {
+            self::markTestSkipped('Handled by falling back to the ObjectNormalizer: callbacks');
+        }
 
         $normalizer = $this->getNormalizerForCallbacksWithPropertyTypeExtractor();
 
@@ -55,10 +50,32 @@ trait CallbacksTestTrait
         $this->assertSame($result, $normalizer->normalize($obj, 'any', ['callbacks' => $callbacks]));
     }
 
+    #[DataProvider('provideNormalizeCallbacks')]
+    public function testNormalizeCallbacksWithNoConstructorArgument($callbacks, $valueBar, $result): void
+    {
+        if (!\in_array($this->dataName(), ['Change a string'], true)) {
+            self::markTestSkipped('Handled by falling back to the ObjectNormalizer: callbacks');
+        }
+
+        $normalizer = $this->getNormalizerForCallbacksWithPropertyTypeExtractor();
+
+        $obj = new class extends CallbacksObject {
+            public function __construct()
+            {
+            }
+        };
+
+        $obj->bar = $valueBar;
+
+        $this->assertSame($result, $normalizer->normalize($obj, 'any', ['callbacks' => $callbacks]));
+    }
+
     #[DataProvider('provideDenormalizeCallbacks')]
     public function testDenormalizeCallbacks($callbacks, $valueBar, $result): void
     {
-        self::markTestSkipped('Callbacks not supported.');
+        if (!\in_array($this->dataName(), ['Change a string'], true)) {
+            self::markTestSkipped('Handled by falling back to the ObjectNormalizer: callbacks');
+        }
 
         $normalizer = $this->getNormalizerForCallbacks();
 
@@ -70,7 +87,9 @@ trait CallbacksTestTrait
     #[DataProvider('providerDenormalizeCallbacksWithTypedProperty')]
     public function testDenormalizeCallbacksWithTypedProperty($callbacks, $valueBar, $result): void
     {
-        self::markTestSkipped('Callbacks not supported.');
+        if (!\in_array($this->dataName(), ['Change a typed string'], true)) {
+            self::markTestSkipped('Handled by falling back to the ObjectNormalizer: callbacks');
+        }
 
         $normalizer = $this->getNormalizerForCallbacksWithPropertyTypeExtractor();
 
@@ -82,7 +101,7 @@ trait CallbacksTestTrait
     #[DataProvider('providerDenormalizeCallbacksWithTypedProperty')]
     public function testDenormalizeCallbacksWithNoConstructorArgument($callbacks, $valueBar, $result): void
     {
-        self::markTestSkipped('Callbacks not supported.');
+        self::markTestSkipped('Not supported yet: anonymous classes');
 
         $normalizer = $this->getNormalizerForCallbacksWithPropertyTypeExtractor();
 
@@ -100,8 +119,6 @@ trait CallbacksTestTrait
     #[DataProvider('provideInvalidCallbacks')]
     public function testUncallableCallbacks($callbacks): void
     {
-        self::markTestSkipped('Callbacks not supported.');
-
         $normalizer = $this->getNormalizerForCallbacks();
 
         $obj = new CallbacksObject();
@@ -116,8 +133,8 @@ trait CallbacksTestTrait
         return [
             'Change a string' => [
                 [
-                    'bar' => function ($bar) {
-                        $this->assertEquals('baz', $bar);
+                    'bar' => static function ($bar) {
+                        static::assertEquals('baz', $bar);
 
                         return 'baz';
                     },
@@ -127,12 +144,12 @@ trait CallbacksTestTrait
             ],
             'Null an item' => [
                 [
-                    'bar' => function ($value, $object, $attributeName, $format, $context) {
-                        $this->assertSame('baz', $value);
-                        $this->assertInstanceOf(CallbacksObject::class, $object);
-                        $this->assertSame('bar', $attributeName);
-                        $this->assertSame('any', $format);
-                        $this->assertArrayHasKey('circular_reference_limit_counters', $context);
+                    'bar' => static function ($value, $object, $attributeName, $format, $context) {
+                        static::assertSame('baz', $value);
+                        static::assertInstanceOf(CallbacksObject::class, $object);
+                        static::assertSame('bar', $attributeName);
+                        static::assertSame('any', $format);
+                        static::assertArrayHasKey('circular_reference_limit_counters', $context);
                     },
                 ],
                 'baz',
@@ -140,8 +157,8 @@ trait CallbacksTestTrait
             ],
             'Format a date' => [
                 [
-                    'bar' => function ($bar) {
-                        $this->assertInstanceOf(\DateTimeImmutable::class, $bar);
+                    'bar' => static function ($bar) {
+                        static::assertInstanceOf(\DateTimeImmutable::class, $bar);
 
                         return $bar->format('d-m-Y H:i:s');
                     },
@@ -178,8 +195,8 @@ trait CallbacksTestTrait
         return [
             'Change a string' => [
                 [
-                    'bar' => function ($bar) {
-                        $this->assertEquals('bar', $bar);
+                    'bar' => static function ($bar) {
+                        static::assertEquals('bar', $bar);
 
                         return $bar;
                     },
@@ -189,12 +206,12 @@ trait CallbacksTestTrait
             ],
             'Null an item' => [
                 [
-                    'bar' => function ($value, $object, $attributeName, $format, $context) {
-                        $this->assertSame('baz', $value);
-                        $this->assertTrue(is_a($object, CallbacksObject::class, true));
-                        $this->assertSame('bar', $attributeName);
-                        $this->assertSame('any', $format);
-                        $this->assertIsArray($context);
+                    'bar' => static function ($value, $object, $attributeName, $format, $context) {
+                        static::assertSame('baz', $value);
+                        static::assertTrue(is_a($object, CallbacksObject::class, true));
+                        static::assertSame('bar', $attributeName);
+                        static::assertSame('any', $format);
+                        static::assertIsArray($context);
                     },
                 ],
                 'baz',
@@ -202,8 +219,8 @@ trait CallbacksTestTrait
             ],
             'Format a date' => [
                 [
-                    'bar' => function ($bar) {
-                        $this->assertIsString($bar);
+                    'bar' => static function ($bar) {
+                        static::assertIsString($bar);
 
                         return \DateTimeImmutable::createFromFormat('d-m-Y H:i:s', $bar);
                     },
@@ -240,8 +257,8 @@ trait CallbacksTestTrait
         return [
             'Change a typed string' => [
                 [
-                    'foo' => function ($foo) {
-                        $this->assertEquals('foo', $foo);
+                    'foo' => static function ($foo) {
+                        static::assertEquals('foo', $foo);
 
                         return $foo;
                     },
@@ -251,12 +268,12 @@ trait CallbacksTestTrait
             ],
             'Null an typed item' => [
                 [
-                    'foo' => function ($value, $object, $attributeName, $format, $context) {
-                        $this->assertSame('fool', $value);
-                        $this->assertTrue(is_a($object, CallbacksObject::class, true));
-                        $this->assertSame('foo', $attributeName);
-                        $this->assertSame('any', $format);
-                        $this->assertIsArray($context);
+                    'foo' => static function ($value, $object, $attributeName, $format, $context) {
+                        static::assertSame('fool', $value);
+                        static::assertTrue(is_a($object, CallbacksObject::class, true));
+                        static::assertSame('foo', $attributeName);
+                        static::assertSame('any', $format);
+                        static::assertIsArray($context);
                     },
                 ],
                 'fool',
@@ -265,7 +282,7 @@ trait CallbacksTestTrait
         ];
     }
 
-    public static function provideInvalidCallbacks(): array
+    public static function provideInvalidCallbacks()
     {
         return [
             [['bar' => null]],

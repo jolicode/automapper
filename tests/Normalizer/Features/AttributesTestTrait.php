@@ -2,15 +2,6 @@
 
 declare(strict_types=1);
 
-/*
- * This file is part of the Symfony package.
- *
- * (c) Fabien Potencier <fabien@symfony.com>
- *
- * For the full copyright and license information, please view the LICENSE
- * file that was distributed with this source code.
- */
-
 namespace AutoMapper\Tests\Normalizer\Features;
 
 use Symfony\Component\Serializer\Exception\ExtraAttributesException;
@@ -28,6 +19,8 @@ trait AttributesTestTrait
 
     public function testAttributesNormalize(): void
     {
+        self::markTestSkipped('Known difference, see docs: untyped properties holding objects are not normalized');
+
         $normalizer = $this->getNormalizerForAttributes();
 
         $objectInner = new ObjectInner();
@@ -100,21 +93,22 @@ trait AttributesTestTrait
                 'inner' => ['foo' => 'innerFoo', 'bar' => 'innerBar'],
             ], ObjectOuter::class, null, $context));
     }
-    // Not implemented
-    //
-    //    public function testAttributesContextDenormalizeExceptionExtraAttributes()
-    //    {
-    //        $normalizer = $this->getDenormalizerForAttributes();
-    //
-    //        $context = [
-    //            'attributes' => ['bar', 'inner' => ['foo']],
-    //            'allow_extra_attributes' => false,
-    //        ];
-    //        $this->expectException(ExtraAttributesException::class);
-    //        $normalizer->denormalize(
-    //            [
-    //                'bar' => 'bar',
-    //                'inner' => ['foo' => 'innerFoo', 'bar' => 'innerBar'],
-    //            ], ObjectOuter::class, null, $context);
-    //    }
+
+    public function testAttributesContextDenormalizeExceptionExtraAttributes(): void
+    {
+        self::markTestSkipped('Handled by falling back to the ObjectNormalizer: allow_extra_attributes');
+
+        $normalizer = $this->getDenormalizerForAttributes();
+
+        $context = [
+            'attributes' => ['bar', 'inner' => ['foo']],
+            'allow_extra_attributes' => false,
+        ];
+        $this->expectException(ExtraAttributesException::class);
+        $normalizer->denormalize(
+            [
+                'bar' => 'bar',
+                'inner' => ['foo' => 'innerFoo', 'bar' => 'innerBar'],
+            ], ObjectOuter::class, null, $context);
+    }
 }

@@ -18,4 +18,24 @@ class DefaultGroupsDummy
 
     #[Groups(['DefaultGroupsDummy'])]
     public string $classGroup = 'classGroup';
+
+    public function getNoGroup(): string
+    {
+        return $this->noGroup;
+    }
+
+    public function getCustomGroup(): string
+    {
+        return $this->customGroup;
+    }
+
+    public function getDefaultGroup(): string
+    {
+        return $this->defaultGroup;
+    }
+
+    public function getClassGroup(): string
+    {
+        return $this->classGroup;
+    }
 }

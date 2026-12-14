@@ -6,6 +6,9 @@ namespace AutoMapper\Tests\Fixtures\Normalizer;
 
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 
+/**
+ * @author Kévin Dunglas <dunglas@gmail.com>
+ */
 class MaxDepthDummy
 {
     #[MaxDepth(2)]

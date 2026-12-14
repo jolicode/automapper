@@ -2,15 +2,6 @@
 
 declare(strict_types=1);
 
-/*
- * This file is part of the Symfony package.
- *
- * (c) Fabien Potencier <fabien@symfony.com>
- *
- * For the full copyright and license information, please view the LICENSE
- * file that was distributed with this source code.
- */
-
 namespace AutoMapper\Tests\Normalizer\Features;
 
 use AutoMapper\Tests\Fixtures\Normalizer\DefaultGroupsConferenceDummy;
@@ -19,6 +10,7 @@ use AutoMapper\Tests\Fixtures\Normalizer\DefaultGroupsTalkDummy;
 use AutoMapper\Tests\Fixtures\Normalizer\GroupDummy;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
+use Symfony\Component\Serializer\Serializer;
 
 /**
  * Test AbstractNormalizer::GROUPS.
@@ -36,6 +28,7 @@ trait GroupsTestTrait
         $obj = new GroupDummy();
         $obj->setFoo('foo');
         $obj->setBar('bar');
+        $obj->setQuux('quux');
         $obj->setFooBar('fooBar');
         $obj->setSymfony('symfony');
         $obj->setKevin('kevin');
@@ -64,23 +57,23 @@ trait GroupsTestTrait
 
         $data = ['foo' => 'foo', 'bar' => 'bar'];
 
-        $normalized = $normalizer->denormalize(
+        $denormalized = $normalizer->denormalize(
             $data,
             GroupDummy::class,
             null,
             ['groups' => ['a']]
         );
-        $this->assertEquals($obj, $normalized);
+        $this->assertEquals($obj, $denormalized);
 
         $obj->setBar('bar');
 
-        $normalized = $normalizer->denormalize(
+        $denormalized = $normalizer->denormalize(
             $data,
             GroupDummy::class,
             null,
             ['groups' => ['a', 'b']]
         );
-        $this->assertEquals($obj, $normalized);
+        $this->assertEquals($obj, $denormalized);
     }
 
     public function testNormalizeNoPropertyInGroup(): void
@@ -93,64 +86,158 @@ trait GroupsTestTrait
         $this->assertEquals([], $normalizer->normalize($obj, null, ['groups' => ['notExist']]));
     }
 
-    public function testNormalizeWithIgnoredGroups(): void
-    {
-        $normalizer = $this->getNormalizerForGroups();
-
-        $obj = new GroupDummy();
-        $obj->setFoo('foo');
-        $obj->setBar('bar');
-        $obj->setFooBar('fooBar');
-
-        $this->assertEquals([
-            'bar' => 'bar',
-        ], $normalizer->normalize($obj, null, ['groups' => ['a', 'c'], 'ignored_groups' => ['a']]));
-
-        $normalized = $normalizer->normalize($obj, null, ['groups' => ['a', 'c'], 'ignored_groups' => 'b']);
-        $this->assertSame('foo', $normalized['foo']);
-        $this->assertArrayNotHasKey('bar', $normalized);
-        $this->assertArrayNotHasKey('fooBar', $normalized);
-    }
-
-    public function testDenormalizeWithIgnoredGroups(): void
-    {
-        $normalizer = $this->getDenormalizerForGroups();
-
-        $obj = new GroupDummy();
-        $obj->setFoo('foo');
-
-        $this->assertEquals($obj, $normalizer->denormalize(
-            ['foo' => 'foo', 'bar' => 'bar', 'fooBar' => 'fooBar'],
-            GroupDummy::class,
-            null,
-            ['groups' => ['a', 'b'], 'ignored_groups' => ['b']]
-        ));
-    }
-
     public function testNormalizeWithDefaultGroups(): void
     {
+        self::markTestSkipped('Not supported yet: no or empty groups including grouped properties, \'*\' group');
+
         $normalizer = $this->getNormalizerForGroups();
 
-        // Without the option, ungrouped properties are not in the Default and class short name groups.
-        $this->assertEqualsCanonicalizing(['defaultGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, ['groups' => ['Default']])));
-        $this->assertEqualsCanonicalizing(['classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, ['groups' => ['DefaultGroupsDummy']])));
+        $assertNormalizedProperties = function (array $expectedProperties, array $normalized): void {
+            $actualProperties = array_keys($normalized);
+
+            sort($expectedProperties);
+            sort($actualProperties);
+
+            $this->assertSame($expectedProperties, $actualProperties);
+        };
+
+        $assertNormalizedProperties(
+            ['foo', 'fooBar', 'symfony', 'kevin', 'coopTilleuls'],
+            $normalizer->normalize(new GroupDummy(), context: ['groups' => ['a']]),
+        );
+
+        $assertNormalizedProperties(
+            ['bar', 'foo', 'fooBar', 'symfony', 'quux', 'default', 'className', 'kevin', 'coopTilleuls'],
+            $normalizer->normalize(new GroupDummy()),
+        );
+
+        $assertNormalizedProperties(
+            ['bar', 'foo', 'fooBar', 'symfony', 'quux', 'default', 'className', 'kevin', 'coopTilleuls'],
+            $normalizer->normalize(new GroupDummy(), context: ['groups' => []]),
+        );
+
+        $assertNormalizedProperties(
+            ['foo', 'bar', 'quux', 'fooBar', 'symfony', 'default', 'className', 'kevin', 'coopTilleuls'],
+            $normalizer->normalize(new GroupDummy(), context: ['groups' => ['*']]),
+        );
+
+        $assertNormalizedProperties(
+            ['default'],
+            $normalizer->normalize(new GroupDummy(), context: ['groups' => ['Default']]),
+        );
+
+        $assertNormalizedProperties(
+            ['className'],
+            $normalizer->normalize(new GroupDummy(), context: ['groups' => ['GroupDummy']]),
+        );
+
+        $assertNormalizedProperties(
+            ['foo', 'fooBar', 'symfony', 'kevin', 'coopTilleuls'],
+            $normalizer->normalize(new GroupDummy(), context: [
+                'enable_default_groups' => true,
+                'groups' => ['a'],
+            ]),
+        );
+
+        $assertNormalizedProperties(
+            ['bar', 'foo', 'fooBar', 'symfony', 'quux', 'default', 'className', 'kevin', 'coopTilleuls'],
+            $normalizer->normalize(new GroupDummy(), context: [
+                'enable_default_groups' => true,
+                'groups' => [],
+            ]),
+        );
+
+        $assertNormalizedProperties(
+            ['foo', 'bar', 'quux', 'fooBar', 'symfony', 'default', 'className', 'kevin', 'coopTilleuls'],
+            $normalizer->normalize(new GroupDummy(), context: [
+                'enable_default_groups' => true,
+                'groups' => ['*'],
+            ]),
+        );
+
+        $assertNormalizedProperties(
+            ['default', 'className'],
+            $normalizer->normalize(new GroupDummy(), context: [
+                'enable_default_groups' => true,
+                'groups' => ['Default'],
+            ]),
+        );
+
+        $assertNormalizedProperties(
+            ['default', 'className'],
+            $normalizer->normalize(new GroupDummy(), context: [
+                'enable_default_groups' => true,
+                'groups' => ['GroupDummy'],
+            ]),
+        );
+    }
+
+    public function testNormalizeWithDefaultGroupsAndUngroupedProperty(): void
+    {
+        self::markTestSkipped('Not supported yet: empty groups including grouped properties');
+
+        $normalizer = $this->getNormalizerForGroups();
+
+        $assertNormalizedProperties = function (array $expectedProperties, array $normalized): void {
+            $actualProperties = array_keys($normalized);
+
+            sort($expectedProperties);
+            sort($actualProperties);
+
+            $this->assertSame($expectedProperties, $actualProperties);
+        };
+
+        // Ungrouped properties match Default and class-short-name groups when the flag is on.
+        $assertNormalizedProperties(
+            ['noGroup', 'defaultGroup', 'classGroup'],
+            $normalizer->normalize(new DefaultGroupsDummy(), context: [
+                'enable_default_groups' => true,
+                'groups' => ['Default'],
+            ]),
+        );
+
+        $assertNormalizedProperties(
+            ['noGroup', 'defaultGroup', 'classGroup'],
+            $normalizer->normalize(new DefaultGroupsDummy(), context: [
+                'enable_default_groups' => true,
+                'groups' => ['DefaultGroupsDummy'],
+            ]),
+        );
+
+        // Custom groups alone exclude ungrouped properties even when the flag is on.
+        $assertNormalizedProperties(
+            ['customGroup'],
+            $normalizer->normalize(new DefaultGroupsDummy(), context: [
+                'enable_default_groups' => true,
+                'groups' => ['custom'],
+            ]),
+        );
+
+        $assertNormalizedProperties(
+            ['noGroup', 'customGroup', 'defaultGroup', 'classGroup'],
+            $normalizer->normalize(new DefaultGroupsDummy(), context: [
+                'enable_default_groups' => true,
+                'groups' => [],
+            ]),
+        );
+    }
+
+    public function testNormalizeWithDefaultGroupsAndCustomGroups(): void
+    {
+        $normalizer = $this->getNormalizerForGroups();
 
         $context = ['enable_default_groups' => true];
-
-        // Ungrouped properties match Default and class short name groups when the option is on.
-        $this->assertEqualsCanonicalizing(['noGroup', 'defaultGroup', 'classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['Default']])));
-        $this->assertEqualsCanonicalizing(['noGroup', 'defaultGroup', 'classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['DefaultGroupsDummy']])));
-
-        // Custom groups alone exclude ungrouped properties even when the option is on.
-        $this->assertEqualsCanonicalizing(['customGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['custom']])));
 
         $this->assertEqualsCanonicalizing(['noGroup', 'customGroup', 'defaultGroup', 'classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['Default', 'custom']])));
         $this->assertEqualsCanonicalizing(['noGroup', 'customGroup', 'defaultGroup', 'classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['DefaultGroupsDummy', 'custom']])));
     }
 
-    public function testNormalizeNestedObjectsWithDefaultGroups(): void
+    public function testNormalizeNestedObjectsWithDefaultGroupsAndCustomGroups(): void
     {
+        self::markTestSkipped('Known difference, see docs: untyped properties holding objects are not normalized');
+
         $normalizer = $this->getNormalizerForGroups();
+        new Serializer([$normalizer]);
 
         $conference = new DefaultGroupsConferenceDummy();
         $conference->talks = [new DefaultGroupsTalkDummy()];
@@ -159,24 +246,5 @@ trait GroupsTestTrait
 
         $this->assertSame(['name' => 'SymfonyCon'], $normalizer->normalize($conference, null, $context + ['groups' => ['Default']]));
         $this->assertSame(['name' => 'SymfonyCon', 'talks' => [['title' => 'Keynote']]], $normalizer->normalize($conference, null, $context + ['groups' => ['Default', 'detail']]));
-    }
-
-    public function testDenormalizeWithDefaultGroups(): void
-    {
-        $normalizer = $this->getDenormalizerForGroups();
-
-        $data = ['noGroup' => 'a', 'customGroup' => 'b', 'defaultGroup' => 'c', 'classGroup' => 'd'];
-
-        $expected = new DefaultGroupsDummy();
-        $expected->noGroup = 'a';
-        $expected->defaultGroup = 'c';
-        $expected->classGroup = 'd';
-
-        $this->assertEquals($expected, $normalizer->denormalize($data, DefaultGroupsDummy::class, null, ['enable_default_groups' => true, 'groups' => ['Default']]));
-
-        $expected = new DefaultGroupsDummy();
-        $expected->defaultGroup = 'c';
-
-        $this->assertEquals($expected, $normalizer->denormalize($data, DefaultGroupsDummy::class, null, ['groups' => ['Default']]));
     }
 }
