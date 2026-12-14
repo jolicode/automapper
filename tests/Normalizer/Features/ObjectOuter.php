@@ -2,15 +2,6 @@
 
 declare(strict_types=1);
 
-/*
- * This file is part of the Symfony package.
- *
- * (c) Fabien Potencier <fabien@symfony.com>
- *
- * For the full copyright and license information, please view the LICENSE
- * file that was distributed with this source code.
- */
-
 namespace AutoMapper\Tests\Normalizer\Features;
 
 class ObjectOuter
@@ -21,7 +12,7 @@ class ObjectOuter
     private $date;
 
     /**
-     * @var ObjectInner[]
+     * @var array<int, ObjectInner>
      */
     private $inners;
 
@@ -63,7 +54,7 @@ class ObjectOuter
         $this->date = $date;
     }
 
-    public function getDate(): ?\DateTime
+    public function getDate()
     {
         return $this->date;
     }
@@ -73,7 +64,7 @@ class ObjectOuter
         $this->inners = $inners;
     }
 
-    public function getInners(): ?array
+    public function getInners()
     {
         return $this->inners;
     }

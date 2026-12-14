@@ -12,19 +12,29 @@ use AutoMapper\Normalizer\AutoMapperNormalizer;
 use AutoMapper\Tests\AutoMapperBuilder;
 use AutoMapper\Tests\AutoMapperTestCase;
 use AutoMapper\Tests\Fixtures;
+use AutoMapper\Tests\Fixtures\Normalizer\DefaultGroupsDummy;
+use AutoMapper\Tests\Fixtures\Normalizer\GroupDummy;
+use AutoMapper\Tests\Fixtures\Normalizer\PopulateEntityDummy;
+use AutoMapper\Tests\Fixtures\Normalizer\PopulateInputDummy;
 use AutoMapper\Tests\Fixtures\ObjectWithDateTime;
 use AutoMapper\Tests\Normalizer\Features\AttributesTestTrait;
+use AutoMapper\Tests\Normalizer\Features\CacheableObjectAttributesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\CallbacksTestTrait;
 use AutoMapper\Tests\Normalizer\Features\CircularReferenceDummy;
 use AutoMapper\Tests\Normalizer\Features\CircularReferenceTestTrait;
 use AutoMapper\Tests\Normalizer\Features\ConstructorArgumentsTestTrait;
+use AutoMapper\Tests\Normalizer\Features\ContextMetadataTestTrait;
+use AutoMapper\Tests\Normalizer\Features\FilterBoolTestTrait;
 use AutoMapper\Tests\Normalizer\Features\GroupsTestTrait;
 use AutoMapper\Tests\Normalizer\Features\IgnoredAttributesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\MaxDepthTestTrait;
 use AutoMapper\Tests\Normalizer\Features\ObjectToPopulateTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipNullValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipUninitializedValuesTestTrait;
+use AutoMapper\Tests\Normalizer\Features\TypedPropertiesObject;
+use AutoMapper\Tests\Normalizer\Features\TypedPropertiesObjectWithGetters;
 use AutoMapper\Tests\Normalizer\Features\TypeEnforcementTestTrait;
+use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -36,9 +46,12 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 class AutoMapperNormalizerTest extends AutoMapperTestCase
 {
     use AttributesTestTrait;
+    use CacheableObjectAttributesTestTrait;
     use CallbacksTestTrait;
     use CircularReferenceTestTrait;
     use ConstructorArgumentsTestTrait;
+    use ContextMetadataTestTrait;
+    use FilterBoolTestTrait;
     use GroupsTestTrait;
     use IgnoredAttributesTestTrait;
     use MaxDepthTestTrait;
@@ -287,6 +300,93 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         self::assertSame('2021-01-01 12:00:00 Europe/Paris', $object->dateTime->format('Y-m-d H:i:s e'));
     }
 
+    public function testNormalizeWithIgnoredGroups(): void
+    {
+        $normalizer = $this->getNormalizerForGroups();
+
+        $obj = new GroupDummy();
+        $obj->setFoo('foo');
+        $obj->setBar('bar');
+        $obj->setFooBar('fooBar');
+
+        $this->assertEquals([
+            'bar' => 'bar',
+        ], $normalizer->normalize($obj, null, ['groups' => ['a', 'c'], 'ignored_groups' => ['a']]));
+
+        $normalized = $normalizer->normalize($obj, null, ['groups' => ['a', 'c'], 'ignored_groups' => 'b']);
+        $this->assertSame('foo', $normalized['foo']);
+        $this->assertArrayNotHasKey('bar', $normalized);
+        $this->assertArrayNotHasKey('fooBar', $normalized);
+    }
+
+    public function testDenormalizeWithIgnoredGroups(): void
+    {
+        $normalizer = $this->getDenormalizerForGroups();
+
+        $obj = new GroupDummy();
+        $obj->setFoo('foo');
+
+        $this->assertEquals($obj, $normalizer->denormalize(
+            ['foo' => 'foo', 'bar' => 'bar', 'fooBar' => 'fooBar'],
+            GroupDummy::class,
+            null,
+            ['groups' => ['a', 'b'], 'ignored_groups' => ['b']]
+        ));
+    }
+
+    public function testNormalizeUngroupedPropertiesWithDefaultGroups(): void
+    {
+        $normalizer = $this->getNormalizerForGroups();
+
+        // Without the option, ungrouped properties are not in the Default and class short name groups.
+        $this->assertEqualsCanonicalizing(['defaultGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, ['groups' => ['Default']])));
+        $this->assertEqualsCanonicalizing(['classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, ['groups' => ['DefaultGroupsDummy']])));
+
+        $context = ['enable_default_groups' => true];
+
+        // Ungrouped properties match Default and class short name groups when the option is on.
+        $this->assertEqualsCanonicalizing(['noGroup', 'defaultGroup', 'classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['Default']])));
+        $this->assertEqualsCanonicalizing(['noGroup', 'defaultGroup', 'classGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['DefaultGroupsDummy']])));
+
+        // Custom groups alone exclude ungrouped properties even when the option is on.
+        $this->assertEqualsCanonicalizing(['customGroup'], array_keys($normalizer->normalize(new DefaultGroupsDummy(), null, $context + ['groups' => ['custom']])));
+    }
+
+    public function testDenormalizeWithDefaultGroups(): void
+    {
+        $normalizer = $this->getDenormalizerForGroups();
+
+        $data = ['noGroup' => 'a', 'customGroup' => 'b', 'defaultGroup' => 'c', 'classGroup' => 'd'];
+
+        $expected = new DefaultGroupsDummy();
+        $expected->noGroup = 'a';
+        $expected->defaultGroup = 'c';
+        $expected->classGroup = 'd';
+
+        $this->assertEquals($expected, $normalizer->denormalize($data, DefaultGroupsDummy::class, null, ['enable_default_groups' => true, 'groups' => ['Default']]));
+
+        $expected = new DefaultGroupsDummy();
+        $expected->defaultGroup = 'c';
+
+        $this->assertEquals($expected, $normalizer->denormalize($data, DefaultGroupsDummy::class, null, ['groups' => ['Default']]));
+    }
+
+    public function testObjectToPopulateOfAnotherClassIsIgnored(): void
+    {
+        $entity = new PopulateEntityDummy();
+
+        $input = $this->getDenormalizerForObjectToPopulate()->denormalize(
+            ['title' => 'updated'],
+            PopulateInputDummy::class,
+            null,
+            ['object_to_populate' => $entity, 'deep_object_to_populate' => true]
+        );
+
+        $this->assertInstanceOf(PopulateInputDummy::class, $input);
+        $this->assertSame('updated', $input->title);
+        $this->assertSame('original', $entity->title);
+    }
+
     protected function getNormalizerForAttributes(): NormalizerInterface
     {
         return $this->normalizer;
@@ -295,6 +395,28 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
     protected function getDenormalizerForAttributes(): DenormalizerInterface
     {
         return $this->normalizer;
+    }
+
+    protected function getObjectCollectionWithExpectedArray(): array
+    {
+        $typedPropsObject = new TypedPropertiesObject();
+        $typedPropsObject->unInitialized = 'value2';
+
+        $collection = [
+            new TypedPropertiesObject(),
+            $typedPropsObject,
+            new TypedPropertiesObjectWithGetters(),
+            (new TypedPropertiesObjectWithGetters())->setUninitialized('value2'),
+        ];
+
+        $expectedArrays = [
+            ['initialized' => 'value', 'initialized2' => 'value'],
+            ['unInitialized' => 'value2', 'initialized' => 'value', 'initialized2' => 'value'],
+            ['initialized' => 'value', 'initialized2' => 'value'],
+            ['unInitialized' => 'value2', 'initialized' => 'value', 'initialized2' => 'value'],
+        ];
+
+        return [$collection, $expectedArrays];
     }
 
     protected function getNormalizerForCacheableObjectAttributesTest(): NormalizerInterface
@@ -312,9 +434,35 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         return $this->normalizer;
     }
 
-    protected function getNormalizerForCircularReference(): NormalizerInterface
+    protected function getNormalizerForCircularReference(array $defaultContext): NormalizerInterface
     {
-        return $this->normalizer;
+        if (!$defaultContext) {
+            return $this->normalizer;
+        }
+
+        // the AutoMapper normalizer has no default context, merge it in the context like the ObjectNormalizer does
+        return new readonly class($this->normalizer, $defaultContext) implements NormalizerInterface {
+            public function __construct(
+                private NormalizerInterface $normalizer,
+                private array $defaultContext,
+            ) {
+            }
+
+            public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
+            {
+                return $this->normalizer->normalize($data, $format, $context + $this->defaultContext);
+            }
+
+            public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
+            {
+                return $this->normalizer->supportsNormalization($data, $format, $context + $this->defaultContext);
+            }
+
+            public function getSupportedTypes(?string $format): array
+            {
+                return $this->normalizer->getSupportedTypes($format);
+            }
+        };
     }
 
     protected function getSelfReferencingModel()
@@ -323,6 +471,24 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
     }
 
     protected function getDenormalizerForConstructArguments(): DenormalizerInterface
+    {
+        return $this->normalizer;
+    }
+
+    protected function getNormalizerForContextMetadata(?NameConverterInterface $nameConverter = null): NormalizerInterface&DenormalizerInterface
+    {
+        if (null === $nameConverter) {
+            return $this->normalizer;
+        }
+
+        return new AutoMapperNormalizer(AutoMapperBuilder::buildAutoMapper(
+            mapPrivatePropertiesAndMethod: true,
+            classPrefix: 'AutoMapperContextMetadata_',
+            nameConverter: $nameConverter,
+        ));
+    }
+
+    protected function getNormalizerForFilterBool(): DenormalizerInterface
     {
         return $this->normalizer;
     }

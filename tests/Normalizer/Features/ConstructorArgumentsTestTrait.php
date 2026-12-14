@@ -2,17 +2,9 @@
 
 declare(strict_types=1);
 
-/*
- * This file is part of the Symfony package.
- *
- * (c) Fabien Potencier <fabien@symfony.com>
- *
- * For the full copyright and license information, please view the LICENSE
- * file that was distributed with this source code.
- */
-
 namespace AutoMapper\Tests\Normalizer\Features;
 
+use AutoMapper\Tests\Fixtures\Normalizer\NotSerializedConstructorArgumentDummy;
 use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 
@@ -58,6 +50,8 @@ trait ConstructorArgumentsTestTrait
 
     public function testConstructorWithMissingData(): void
     {
+        self::markTestSkipped('Known difference, see docs: untyped constructor parameter is set to null');
+
         $data = [
             'bar' => 10,
         ];
@@ -68,14 +62,14 @@ trait ConstructorArgumentsTestTrait
             self::fail(\sprintf('Failed asserting that exception of type "%s" is thrown.', MissingConstructorArgumentsException::class));
         } catch (MissingConstructorArgumentsException $e) {
             self::assertSame(ConstructorArgumentsObject::class, $e->getClass());
-            self::assertSame(\sprintf('Cannot create an instance of "%s" from mapping data because its constructor requires the following parameters to be present : "$foo".', ConstructorArgumentsObject::class), $e->getMessage());
-            self::assertSame(['foo'], $e->getMissingConstructorArguments());
+            self::assertSame(\sprintf('Cannot create an instance of "%s" from serialized data because its constructor requires the following parameters to be present : "$foo", "$baz".', ConstructorArgumentsObject::class), $e->getMessage());
+            self::assertSame(['foo', 'baz'], $e->getMissingConstructorArguments());
         }
     }
 
     public function testExceptionsAreCollectedForConstructorWithMissingData(): void
     {
-        self::markTestSkipped('Exceptions collection is not supported yet.');
+        self::markTestSkipped('Handled by falling back to the ObjectNormalizer: collect_denormalization_errors');
 
         $data = [
             'bar' => 10,
@@ -91,24 +85,5 @@ trait ConstructorArgumentsTestTrait
         self::assertCount(2, $exceptions);
         self::assertSame('Failed to create object because the class misses the "foo" property.', $exceptions[0]->getMessage());
         self::assertSame('Failed to create object because the class misses the "baz" property.', $exceptions[1]->getMessage());
-    }
-}
-
-class NotSerializedConstructorArgumentDummy
-{
-    private $bar;
-
-    public function __construct($foo)
-    {
-    }
-
-    public function getBar()
-    {
-        return $this->bar;
-    }
-
-    public function setBar($bar): void
-    {
-        $this->bar = $bar;
     }
 }

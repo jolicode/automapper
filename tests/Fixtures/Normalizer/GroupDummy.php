@@ -6,16 +6,25 @@ namespace AutoMapper\Tests\Fixtures\Normalizer;
 
 use Symfony\Component\Serializer\Attribute\Groups;
 
+/**
+ * @author Kévin Dunglas <dunglas@gmail.com>
+ */
 class GroupDummy extends GroupDummyParent implements GroupDummyInterface
 {
     #[Groups(['a'])]
     private $foo;
     #[Groups(['b', 'c', 'name_converter'])]
     protected $bar;
-    #[ChildOfGroupsAnnotationDummy]
+    #[ChildOfGroupsAttributeDummy]
     protected $quux;
     private $fooBar;
     private $symfony;
+
+    #[Groups(['Default'])]
+    private $default;
+
+    #[Groups(['GroupDummy'])]
+    private $className;
 
     #[Groups(['b'])]
     public function setBar($bar): void
@@ -58,6 +67,26 @@ class GroupDummy extends GroupDummyParent implements GroupDummyInterface
     public function getSymfony()
     {
         return $this->symfony;
+    }
+
+    public function setDefault($default): void
+    {
+        $this->default = $default;
+    }
+
+    public function getDefault()
+    {
+        return $this->default;
+    }
+
+    public function setClassName($className): void
+    {
+        $this->className = $className;
+    }
+
+    public function getClassName()
+    {
+        return $this->className;
     }
 
     public function getQuux()

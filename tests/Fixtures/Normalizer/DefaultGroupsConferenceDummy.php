@@ -10,7 +10,16 @@ class DefaultGroupsConferenceDummy
 {
     public string $name = 'SymfonyCon';
 
-    /** @var DefaultGroupsTalkDummy[] */
     #[Groups(['detail'])]
     public array $talks = [];
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function getTalks(): array
+    {
+        return $this->talks;
+    }
 }

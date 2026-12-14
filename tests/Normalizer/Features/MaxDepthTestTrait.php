@@ -2,18 +2,11 @@
 
 declare(strict_types=1);
 
-/*
- * This file is part of the Symfony package.
- *
- * (c) Fabien Potencier <fabien@symfony.com>
- *
- * For the full copyright and license information, please view the LICENSE
- * file that was distributed with this source code.
- */
-
 namespace AutoMapper\Tests\Normalizer\Features;
 
 use AutoMapper\Tests\Fixtures\Normalizer\MaxDepthDummy;
+use AutoMapper\Tests\Fixtures\Normalizer\MaxDepthRecursiveDummy;
+use AutoMapper\Tests\Fixtures\Normalizer\MaxDepthRecursiveDummyProxy;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
 /**
@@ -62,9 +55,36 @@ trait MaxDepthTestTrait
         $this->assertEquals($expected, $result);
     }
 
+    public function testMaxDepthWithSubclassInheritingMetadata(): void
+    {
+        self::markTestSkipped('Known difference, see docs: untyped properties holding objects are not normalized');
+
+        $normalizer = $this->getNormalizerForMaxDepth();
+
+        $level1 = new MaxDepthRecursiveDummy();
+        $level1->name = 'level1';
+
+        $level2 = new MaxDepthRecursiveDummyProxy();
+        $level2->name = 'level2';
+        $level1->linked = $level2;
+
+        $level3 = new MaxDepthRecursiveDummy();
+        $level3->name = 'level3';
+        $level2->linked = $level3;
+
+        $result = $normalizer->normalize($level1, null, ['enable_max_depth' => true]);
+
+        $this->assertEquals([
+            'name' => 'level1',
+            'linked' => [
+                'name' => 'level2',
+            ],
+        ], $result);
+    }
+
     public function testMaxDepthHandler(): void
     {
-        self::markTestSkipped('Max depth handler is not supported.');
+        self::markTestSkipped('Handled by falling back to the ObjectNormalizer: max_depth_handler');
 
         $level1 = new MaxDepthDummy();
         $level1->bar = 'level1';

@@ -2,26 +2,17 @@
 
 declare(strict_types=1);
 
-/*
- * This file is part of the Symfony package.
- *
- * (c) Fabien Potencier <fabien@symfony.com>
- *
- * For the full copyright and license information, please view the LICENSE
- * file that was distributed with this source code.
- */
-
 namespace AutoMapper\Tests\Normalizer\Features;
 
-use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Serializer\Attribute\Context;
 use Symfony\Component\Serializer\Attribute\Groups;
-use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
-use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
+use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
+use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
-use Symfony\Component\Serializer\Serializer;
 
 /**
  * Test context handling from Serializer metadata.
@@ -30,14 +21,14 @@ use Symfony\Component\Serializer\Serializer;
  */
 trait ContextMetadataTestTrait
 {
-    /**
-     * @dataProvider contextMetadataDummyProvider
-     */
+    abstract protected function getNormalizerForContextMetadata(?NameConverterInterface $nameConverter = null): NormalizerInterface&DenormalizerInterface;
+
+    #[DataProvider('contextMetadataDummyProvider')]
     public function testContextMetadataNormalize(string $contextMetadataDummyClass): void
     {
-        $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
-        $normalizer = new ObjectNormalizer($classMetadataFactory, null, null, new PhpDocExtractor());
-        new Serializer([new DateTimeNormalizer(), $normalizer]);
+        self::markTestSkipped('Not supported yet: #[Context], no groups including grouped properties');
+
+        $normalizer = $this->getNormalizerForContextMetadata();
 
         $dummy = new $contextMetadataDummyClass();
         $dummy->date = new \DateTimeImmutable('2011-07-28T08:44:00.123+00:00');
@@ -53,14 +44,12 @@ trait ContextMetadataTestTrait
         ]), 'base denormalization context is unchanged for this group');
     }
 
-    /**
-     * @dataProvider contextMetadataDummyProvider
-     */
+    #[DataProvider('contextMetadataDummyProvider')]
     public function testContextMetadataContextDenormalize(string $contextMetadataDummyClass): void
     {
-        $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
-        $normalizer = new ObjectNormalizer($classMetadataFactory, null, null, new PhpDocExtractor());
-        new Serializer([new DateTimeNormalizer(), $normalizer]);
+        self::markTestSkipped('Not supported yet: #[Context], no groups including grouped properties');
+
+        $normalizer = $this->getNormalizerForContextMetadata();
 
         /** @var ContextMetadataDummy|ContextChildMetadataDummy $dummy */
         $dummy = $normalizer->denormalize(['date' => '2011-07-28T08:44:00+00:00'], $contextMetadataDummyClass);
@@ -79,7 +68,7 @@ trait ContextMetadataTestTrait
         self::assertEquals('2011-07-28', $dummy->date->format('Y-m-d'), 'a specific denormalization context is used for this group');
     }
 
-    public function contextMetadataDummyProvider(): array
+    public static function contextMetadataDummyProvider(): array
     {
         return [
             [ContextMetadataDummy::class],
@@ -90,9 +79,9 @@ trait ContextMetadataTestTrait
 
     public function testContextDenormalizeWithNameConverter(): void
     {
-        $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
-        $normalizer = new ObjectNormalizer($classMetadataFactory, new CamelCaseToSnakeCaseNameConverter(), null, new PhpDocExtractor());
-        new Serializer([new DateTimeNormalizer(), $normalizer]);
+        self::markTestSkipped('Not supported yet: #[Context]');
+
+        $normalizer = $this->getNormalizerForContextMetadata(new CamelCaseToSnakeCaseNameConverter());
 
         /** @var ContextMetadataNamingDummy $dummy */
         $dummy = $normalizer->denormalize(['created_at' => '28/07/2011'], ContextMetadataNamingDummy::class);

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace AutoMapper\Tests\Fixtures\Normalizer;
 
+/**
+ * @author Jérôme Desjardin <jewome62@gmail.com>
+ */
 class DeepObjectPopulateChildDummy
 {
     public $foo;

@@ -13,6 +13,7 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
+use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 
 /**
  * @author Baptiste Leduc <baptiste.leduc@gmail.com>
@@ -36,6 +37,7 @@ class AutoMapperBuilder
         bool $unionTriesEachClass = false,
         bool $objectMapperNestedTransformReceivesSource = false,
         bool $propertiesInDeclarationOrder = false,
+        ?NameConverterInterface $nameConverter = null,
     ): AutoMapper {
         $skipCacheRemove = $_SERVER['SKIP_CACHE_REMOVE'] ?? false;
 
@@ -59,6 +61,7 @@ class AutoMapperBuilder
         return AutoMapper::create(
             $configuration,
             cacheDirectory: __DIR__ . '/cache/',
+            nameConverter: $nameConverter,
             propertyTransformers: $propertyTransformers,
             expressionLanguageProvider: $expressionLanguageProvider,
             eventDispatcher: $eventDispatcher,
