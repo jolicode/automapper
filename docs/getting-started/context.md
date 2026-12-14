@@ -19,6 +19,13 @@ $target = $autoMapper->map($source, UserDTO::class, ['groups' => ['read']]);
 
 In this case only properties that have been flagged with the `read` group will be mapped.
 
+Like with the Symfony Serializer, the `*` group maps all the properties, with or without groups. Ignored groups still
+exclude their properties.
+
+```php
+$target = $autoMapper->map($source, UserDTO::class, ['groups' => ['*'], 'ignored_groups' => ['internal']]);
+```
+
 > [!WARNING]
 > Groups are checked on both the source and target objects, both must have one of the groups from the context to be mapped.
 

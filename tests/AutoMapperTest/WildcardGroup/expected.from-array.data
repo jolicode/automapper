@@ -1,0 +1,5 @@
+AutoMapper\Tests\AutoMapperTest\WildcardGroup\Bar {
+  +read: "read"
+  +internal: "internal"
+  +ungrouped: "ungrouped"
+}

@@ -1,0 +1,6 @@
+[
+  "admin" => "admin"
+  "internal" => "internal"
+  "read" => "read"
+  "ungrouped" => "ungrouped"
+]
