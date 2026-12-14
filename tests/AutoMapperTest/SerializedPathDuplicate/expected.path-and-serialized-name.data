@@ -1,0 +1,1 @@
+"The properties "email" and "phone" of class "AutoMapper\Tests\AutoMapperTest\SerializedPathDuplicate\PathAndSerializedName" are mapped to the same serialized path "[contact]"."

@@ -1,0 +1,1 @@
+"The properties "foo" and "bar" of class "AutoMapper\Tests\AutoMapperTest\SerializedPathDuplicate\SamePath" are mapped to the same serialized path "[one][two][three]"."
