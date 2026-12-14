@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [10.4.0] - 2026-12-14
 
 ### Added
 - Support API Platform 5 alongside API Platform 4
@@ -39,9 +39,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add an `ignored_groups` context option, also mapped from the serializer `AbstractNormalizer::IGNORED_GROUPS`, to exclude the properties belonging to the given groups
 - Add an `enable_default_groups` context option, also mapped from the serializer `AbstractNormalizer::ENABLE_DEFAULT_GROUPS`, to put the properties without groups in the `Default` and class short name groups; ignoring one of these groups
   excludes them
-- Read the discriminator type from the object when several types of a `#[DiscriminatorMap]` map to its class
 - Add a `discriminatorTypeFromObject` configuration option (`discriminator_type_from_object` in the bundle) to read the
   discriminator type from the object when several types of a `#[DiscriminatorMap]` map to its class
+- Allow to pass the serializer class metadata factory to `AutoMapper::create()`, e.g. to support
+  discriminator maps extended with `#[DiscriminatorMapType]` without the bundle
+- Add a `unionTriesEachClass` configuration option (`union_tries_each_class` in the bundle) to map an array into a
+  property typed with a union of classes, e.g. `Foo|Bar` or `array<Foo|Bar>`, by using the first class whose constructor
+  arguments are present in the array
+- Find the target of the object mapper from the `#[Map(source: ...)]` attribute of the target class
+  (Symfony 8.1 reverse class map) in the bundle
+- Pass the `#[Map]` attribute being applied to the ObjectMapper transforms implementing
+  `MappingAwareTransformCallableInterface` (Symfony 8.2)
+- Add the `objectMapperNestedTransformReceivesSource` configuration option (bundle:
+  `object_mapper_nested_transform_receives_source`): the class-level ObjectMapper transform of a nested object receives
+  this object, the parent source and the parent target, like Symfony
+- Merge into the target the nested objects mapped by the object mapper to the same class (Symfony 8.1), and
+  merge the objects that repeated `#[Map]` attributes map to the same property (Symfony 8.2)
+- Support the Serializer `#[SerializedPath]` attribute, and the serialized names and paths bound to groups of Symfony 8.2
+
+### Fixed
+- Stream `BcMath\Number` and `GMP` properties as numeric strings with the JSON streamer, map them from
+  and to strings when mapping to or from an array, and between each other. Reading a value which is
+  not a numeric string or an integer now throws an `InvalidArgumentException`. A top-level
+  `BcMath\Number` or `GMP` is delegated to the Symfony implementation, which supports it since
+  Symfony 8.2
+- Honor the Symfony JsonStreamer `date_time_format`, `date_time_timezone`, `date_interval_format` and
+  `uid_format` options when streaming JSON, and stream a `\DateInterval` property as its ISO 8601
+  duration string
 - The `AutoMapperNormalizer` ignores an `object_to_populate` which is not an instance of the denormalized class, like
   the Symfony `ObjectNormalizer`, instead of writing the data on it (e.g. the entity loaded by API Platform for an
   operation with an `input` DTO)
@@ -51,40 +75,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Write the `@id`, `@type` and `@context` of the resource in JSON-LD when mapping an output DTO of an API Platform
   resource (declared as the `output` of its operations, or mapped from it with `#[Mapper(source: ...)]` or
   `#[Map(source: ...)]`), also when it is embedded; the IRI is built from the identifiers of the DTO
-
-### Deprecated
-- Not setting the `discriminatorTypeFromObject` configuration option (`discriminator_type_from_object` in the bundle) is deprecated, it will default to `true` in 11.0
-- Allow to pass the serializer class metadata factory to `AutoMapper::create()`, e.g. to support
-  discriminator maps extended with `#[DiscriminatorMapType]` without the bundle
-- Map arrays into properties typed with a union of classes, e.g. `Foo|Bar` or `array<Foo|Bar>`, by picking the first class whose constructor arguments are present
-- Add a `unionTriesEachClass` configuration option (`union_tries_each_class` in the bundle) to map an array into a
-  property typed with a union of classes, e.g. `Foo|Bar` or `array<Foo|Bar>`, by using the first class whose constructor
-  arguments are present in the array
-
-### Deprecated
-- Not setting the `unionTriesEachClass` configuration option (`union_tries_each_class` in the bundle) is deprecated, it will default to `true` in 11.0
-- Find the target of the object mapper from the `#[Map(source: ...)]` attribute of the target class
-  (Symfony 8.1 reverse class map) in the bundle
-- Pass the `#[Map]` attribute being applied to the ObjectMapper transforms implementing
-  `MappingAwareTransformCallableInterface` (Symfony 8.2)
-- Add the `objectMapperNestedTransformReceivesSource` configuration option (bundle:
-  `object_mapper_nested_transform_receives_source`): the class-level ObjectMapper transform of a nested object receives
-  this object, the parent source and the parent target, like Symfony
-
-### Deprecated
-- Not setting the `objectMapperNestedTransformReceivesSource` configuration option is deprecated, it defaults to `false`
-  and will default to `true` in 11.0
-- Merge into the target the nested objects mapped by the object mapper to the same class (Symfony 8.1), and
-  merge the objects that repeated `#[Map]` attributes map to the same property (Symfony 8.2)
-- Support the Serializer `#[SerializedPath]` attribute, and the serialized names and paths bound to groups of Symfony 8.2
-
-### Fixed
 - Fix the deprecation triggered by the bundle on Symfony 8.2 about the event dispatcher service alias
 - Ignore the class-level `#[Map]` attributes declaring another target when the object mapper is given a target, like
   Symfony, instead of applying their transform
 - Inject the object mapper into the ObjectMapper transforms implementing `ObjectMapperAwareInterface`, so
   `MapCollection` maps its items with the AutoMapper
 - ObjectMapper property transforms now receive the target object instead of `null`, like Symfony
+
+### Deprecated
+- Not setting the `discriminatorTypeFromObject` configuration option (`discriminator_type_from_object` in the bundle) is
+  deprecated, it defaults to `false` and will default to `true` in 11.0
+- Not setting the `unionTriesEachClass` configuration option (`union_tries_each_class` in the bundle) is deprecated, it
+  defaults to `false` and will default to `true` in 11.0
+- Not setting the `objectMapperNestedTransformReceivesSource` configuration option
+  (`object_mapper_nested_transform_receives_source` in the bundle) is deprecated, it defaults to `false` and will
+  default to `true` in 11.0
 
 ## [10.3.0] - 2026-09-16
 
@@ -615,6 +620,7 @@ These are bug fixes, but they change the output of mappings that already worked:
 ### Fixed
 * [AutoMapper] [GH#179](https://github.com/janephp/janephp/pull/179) Fixing incompatible changes in Symfony 5.0
 
+[10.4.0]: https://github.com/jolicode/automapper/compare/10.3.0...10.4.0
 [10.3.0]: https://github.com/jolicode/automapper/compare/10.2.0...10.3.0
 [10.2.0]: https://github.com/jolicode/automapper/compare/10.1.0...10.2.0
 [10.1.0]: https://github.com/jolicode/automapper/compare/10.0.3...10.1.0
