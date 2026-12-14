@@ -10,6 +10,7 @@ use AutoMapper\Exception\MissingConstructorArgumentsException;
 use AutoMapper\MapperContext;
 use AutoMapper\Metadata\MetadataRegistry;
 use AutoMapper\ValueObjectTypes;
+use Symfony\Component\PropertyAccess\Exception\UninitializedPropertyException;
 use Symfony\Component\Serializer\Exception\CircularReferenceException as SymfonyCircularReferenceException;
 use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException as SymfonyMissingConstructorArgumentsException;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
@@ -54,12 +55,19 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
      */
     public function normalize(mixed $object, ?string $format = null, array $context = []): ?array
     {
+        $autoMapperContext = $this->createAutoMapperContext($format, $context);
+
+        // like the Symfony AbstractObjectNormalizer, uninitialized properties are skipped by default
+        $autoMapperContext[MapperContext::SKIP_UNINITIALIZED_VALUES] ??= true;
+
         try {
-            return $this->autoMapper->map($object, 'array', $this->createAutoMapperContext($format, $context));
+            return $this->autoMapper->map($object, 'array', $autoMapperContext);
         } catch (CircularReferenceException $e) {
             throw new SymfonyCircularReferenceException($e->getMessage(), $e->getCode(), $e);
         } catch (MissingConstructorArgumentsException $e) {
             throw new SymfonyMissingConstructorArgumentsException($e->getMessage(), $e->getCode(), $e, $e->missingArguments, $e->class);
+        } catch (\Error $e) {
+            throw $this->uninitializedPropertyException($e) ?? $e;
         }
     }
 
@@ -157,6 +165,19 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
         }
 
         return $types;
+    }
+
+    /**
+     * Converts the error thrown when reading an uninitialized typed property into the exception thrown by the
+     * Symfony normalizers.
+     */
+    private function uninitializedPropertyException(\Error $error): ?UninitializedPropertyException
+    {
+        if (!preg_match('/^Typed property ([\w\\\\@]+)(?:\0.*)?::\$(\w+) must not be accessed before initialization$/s', $error->getMessage(), $matches)) {
+            return null;
+        }
+
+        return new UninitializedPropertyException(\sprintf('The property "%s::$%s" is not initialized.', $matches[1], $matches[2]), 0, $error);
     }
 
     /**

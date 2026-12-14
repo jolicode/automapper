@@ -172,6 +172,11 @@ $target = $autoMapper->map($source, $target, ['skip_uninitialized_values' => tru
 assert($target->name === 'Jane'); // true
 ```
 
+> [!NOTE]
+> Like the Symfony Serializer, the `AutoMapperNormalizer` enables this option by default: uninitialized properties are
+> left out of the normalized data. Passing `skip_uninitialized_values: false` throws an
+> `Symfony\Component\PropertyAccess\Exception\UninitializedPropertyException` instead.
+
 ### Date Time format
 
 When mapping a `DateTimeInterface` object to a string, AutoMapper will format the date, you can change the format by
