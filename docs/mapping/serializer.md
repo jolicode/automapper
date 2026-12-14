@@ -156,6 +156,35 @@ $autoMapper = AutoMapper::create();
 $serializer = new Serializer([new AutoMapperNormalizer($autoMapper)]);
 ```
 
+Some context options of the Symfony Serializer are not implemented by the AutoMapper. When one of them is passed with a
+value other than its Symfony default, the normalizer declines the call (`supportsNormalization()` or
+`supportsDenormalization()` returns `false`), so the next normalizer of the chain, usually the `ObjectNormalizer`, handles
+it with the exact Symfony behaviour:
+
+* when normalizing: `callbacks` (not empty), `max_depth_handler`, `preserve_empty_objects` and `empty_array_as_object`;
+* when denormalizing: `callbacks` (not empty), `collect_denormalization_errors`, `collect_extra_attributes_errors`,
+  `allow_extra_attributes` (set to `false`), `skip_invalid_attributes`, `disable_type_enforcement`, `filter_bool`,
+  `enable_type_conversion` (whatever its value), `require_all_properties` and `allow_invalid_values`.
+
+```php
+use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
+use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
+
+$serializer = new Serializer([new AutoMapperNormalizer($autoMapper), new ObjectNormalizer()]);
+
+// handled by the ObjectNormalizer, which throws a PartialDenormalizationException with all the errors
+$serializer->denormalize($data, Book::class, context: [DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true]);
+```
+
+As the support depends on the context, the normalizer declares its supported types as not cacheable, and the Serializer
+calls `supportsNormalization()` / `supportsDenormalization()` for each object it (de)normalizes. The objects nested in an
+object mapped by the AutoMapper do not go through the Serializer.
+
+>! [!WARNING]
+> Only the context passed to the Serializer is checked: the default context of the Serializer (`default_context` of the
+> `framework.serializer` configuration) is not seen by the normalizer, so those options must be passed in the context of
+> the call to be handled by the `ObjectNormalizer`.
+
 ### Discriminator Map
 
 The Symfony Serializer `#[DiscriminatorMap]` attribute can be used to define a discriminator map for polymorphic mapping.

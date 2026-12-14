@@ -25,10 +25,22 @@ final class ValueObjectTypes
         \GMP::class,
     ];
 
+    /** @var array<string, bool> */
+    private static array $unsupportedClasses = [];
+
     /**
      * @param class-string $className
      */
     public static function isUnsupported(string $className): bool
+    {
+        // memoized, as the Symfony normalizer bridge checks it for each normalized object
+        return self::$unsupportedClasses[$className] ??= self::computeIsUnsupported($className);
+    }
+
+    /**
+     * @param class-string $className
+     */
+    private static function computeIsUnsupported(string $className): bool
     {
         foreach (self::UNSUPPORTED as $unsupported) {
             if (is_a($className, $unsupported, true)) {

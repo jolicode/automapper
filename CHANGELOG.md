@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a `propertiesInDeclarationOrder` configuration option (`properties_in_declaration_order` in the bundle) to map
   the properties in their declaration order, like the Symfony Serializer, instead of sorting them by name (the keys
   starting with `@`, like the JSON-LD keywords, stay first)
+- Let the next normalizer of the Symfony Serializer, like the `ObjectNormalizer`, handle the calls whose context sets
+  an option the normalizer does not implement (`callbacks`, `max_depth_handler`, `collect_denormalization_errors`,
+  `allow_extra_attributes` set to `false`, `disable_type_enforcement`, `enable_type_conversion`...), instead of
+  ignoring it
 
 ### Fixed
 - Honour the `skip_uninitialized_values` option when a getter of the source reads an uninitialized typed
