@@ -8,6 +8,7 @@ use AutoMapper\AttributeReference\AttributeInstance;
 use AutoMapper\AttributeReference\Reference;
 use AutoMapper\Exception\CompileException;
 use AutoMapper\Extractor\ArrayReadAccessor;
+use AutoMapper\Extractor\MethodReadAccessor;
 use AutoMapper\Extractor\NestedReadAccessor;
 use AutoMapper\Extractor\PropertyReadAccessor;
 use AutoMapper\MapperContext;
@@ -199,12 +200,26 @@ final readonly class PropertyConditionsGenerator
      * ```php
      * !($context['skip_uninitialized_values'] ?? false) || array_key_exists('propertyName', (array) $source)
      * ```
+     *
+     * A getter may read such a property, it is called to know whether the value is uninitialized.
+     *
+     * ```php
+     * !MapperContext::isUninitializedValue($context, fn () => $source->getPropertyName())
+     * ```
      */
     private function skipUninitializedValue(GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata): ?Expr
     {
         $accessor = $propertyMetadata->source->accessor;
 
-        if ($metadata->checkAttributes || !$accessor instanceof PropertyReadAccessor) {
+        if ($metadata->checkAttributes) {
+            return null;
+        }
+
+        if ($accessor instanceof MethodReadAccessor) {
+            return $this->getterReadsUninitializedValue($metadata, $accessor, negate: true);
+        }
+
+        if (!$accessor instanceof PropertyReadAccessor) {
             return null;
         }
 
@@ -240,7 +255,54 @@ final readonly class PropertyConditionsGenerator
                 : new Expr\ConstFetch(new Name('false'));
         }
 
+        if ($accessor instanceof MethodReadAccessor && null !== $getterIsUndefined = $this->getterReadsUninitializedValue($metadata, $accessor)) {
+            return $getterIsUndefined;
+        }
+
         return $accessor->getIsUndefinedExpression($metadata->variableRegistry->getSourceInput());
+    }
+
+    /**
+     * A getter of a source class with properties that can be uninitialized may read one of them: the value is undefined
+     * when calling the getter fails because of it.
+     *
+     * ```php
+     * MapperContext::isUninitializedValue($context, fn () => $source->getPropertyName())
+     * ```
+     */
+    private function getterReadsUninitializedValue(GeneratorMetadata $metadata, MethodReadAccessor $accessor, bool $negate = false): ?Expr
+    {
+        if (!$this->hasPropertiesThatCanBeUninitialized($metadata->mapperMetadata->source)) {
+            return null;
+        }
+
+        $variableRegistry = $metadata->variableRegistry;
+
+        $expr = new Expr\StaticCall(new Name\FullyQualified(MapperContext::class), 'isUninitializedValue', [
+            new Arg($variableRegistry->getContext()),
+            new Arg(new Expr\ArrowFunction(['expr' => $accessor->getExpression($variableRegistry->getSourceInput())])),
+        ]);
+
+        return $negate ? new Expr\BooleanNot($expr) : $expr;
+    }
+
+    private function hasPropertiesThatCanBeUninitialized(string $class): bool
+    {
+        if (\stdClass::class === $class || !class_exists($class)) {
+            return false;
+        }
+
+        $reflectionClass = new \ReflectionClass($class);
+
+        do {
+            foreach ($reflectionClass->getProperties() as $reflectionProperty) {
+                if (!$reflectionProperty->isStatic() && $this->canBeUninitialized($reflectionProperty)) {
+                    return true;
+                }
+            }
+        } while ($reflectionClass = $reflectionClass->getParentClass());
+
+        return false;
     }
 
     /**
