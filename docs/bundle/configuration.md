@@ -97,7 +97,8 @@ automapper:
       other type falling back to the Symfony implementation;
 * `serializer_attributes` (default: `true` if the symfony/serializer is available, false otherwise): A boolean which 
 indicate if we use the attribute of the symfony/serializer during the mapping, this only apply to the `#[Groups]`, 
-`#[MaxDepth]`, `#[Ignore]` and `#[DiscriminatorMap]` attributes;
+`#[MaxDepth]`, `#[Ignore]`, `#[SerializedName]`, `#[SerializedPath]`, `#[DiscriminatorMap]` and `#[DiscriminatorMapType]`
+attributes (see [Symfony Serializer Attributes](../mapping/serializer.md)), other attributes like `#[Context]` are not read;
 * `api_platform` (default: `false`): A boolean which indicate if we use services from the api-platform/core package and
 inject extra data (json ld) in the mappers when we map a Resource class to or from an array.
 * `object_mapper` (default: `false`): A boolean which indicate if we use attributes from the symfony/object-mapper
