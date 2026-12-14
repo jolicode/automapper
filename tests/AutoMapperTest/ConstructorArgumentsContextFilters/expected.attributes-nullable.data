@@ -1,0 +1,4 @@
+AutoMapper\Tests\AutoMapperTest\ConstructorArgumentsContextFilters\WithNullable {
+  +foo: null
+  +bar: "y"
+}

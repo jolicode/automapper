@@ -12,6 +12,8 @@ use AutoMapper\Normalizer\AutoMapperNormalizer;
 use AutoMapper\Tests\AutoMapperBuilder;
 use AutoMapper\Tests\AutoMapperTestCase;
 use AutoMapper\Tests\Fixtures;
+use AutoMapper\Tests\Fixtures\Normalizer\ConstructorWithRequiredArgumentsDummy;
+use AutoMapper\Tests\Fixtures\Normalizer\DummyWithConstructorObjectAndDefaultValue;
 use AutoMapper\Tests\Fixtures\ObjectWithDateTime;
 use AutoMapper\Tests\Normalizer\Features\AttributesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\CallbacksTestTrait;
@@ -21,10 +23,13 @@ use AutoMapper\Tests\Normalizer\Features\ConstructorArgumentsTestTrait;
 use AutoMapper\Tests\Normalizer\Features\GroupsTestTrait;
 use AutoMapper\Tests\Normalizer\Features\IgnoredAttributesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\MaxDepthTestTrait;
+use AutoMapper\Tests\Normalizer\Features\ObjectInner;
 use AutoMapper\Tests\Normalizer\Features\ObjectToPopulateTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipNullValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipUninitializedValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\TypeEnforcementTestTrait;
+use Symfony\Component\Serializer\Exception\CircularReferenceException;
+use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -285,6 +290,40 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         );
 
         self::assertSame('2021-01-01 12:00:00 Europe/Paris', $object->dateTime->format('Y-m-d H:i:s e'));
+    }
+
+    public function testAttributesContextDenormalizeConstructor(): void
+    {
+        $objectInner = new ObjectInner();
+        $objectInner->bar = 'bar';
+
+        $obj = new DummyWithConstructorObjectAndDefaultValue('a', $objectInner);
+
+        $context = ['attributes' => ['inner' => ['bar']]];
+        self::assertEquals($obj, $this->normalizer->denormalize([
+            'foo' => 'b',
+            'inner' => ['foo' => 'foo', 'bar' => 'bar'],
+        ], DummyWithConstructorObjectAndDefaultValue::class, null, $context));
+    }
+
+    public function testDenormalizeWithMissingConstructorArguments(): void
+    {
+        try {
+            $this->normalizer->denormalize(['bar' => 10], ConstructorWithRequiredArgumentsDummy::class);
+            self::fail(\sprintf('Failed asserting that exception of type "%s" is thrown.', MissingConstructorArgumentsException::class));
+        } catch (MissingConstructorArgumentsException $e) {
+            self::assertSame(ConstructorWithRequiredArgumentsDummy::class, $e->getClass());
+            self::assertSame(\sprintf('Cannot create an instance of "%s" from serialized data because its constructor requires the following parameters to be present : "$foo", "$baz".', ConstructorWithRequiredArgumentsDummy::class), $e->getMessage());
+            self::assertSame(['foo', 'baz'], $e->getMissingConstructorArguments());
+        }
+    }
+
+    public function testCircularReferenceLimitMessage(): void
+    {
+        $this->expectException(CircularReferenceException::class);
+        $this->expectExceptionMessage(\sprintf('A circular reference has been detected when serializing the object of class "%s" (configured limit: 2).', CircularReferenceDummy::class));
+
+        $this->normalizer->normalize(new CircularReferenceDummy(), null, [AbstractNormalizer::CIRCULAR_REFERENCE_LIMIT => 2]);
     }
 
     protected function getNormalizerForAttributes(): NormalizerInterface

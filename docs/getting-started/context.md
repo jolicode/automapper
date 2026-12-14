@@ -229,3 +229,8 @@ $target = $autoMapper->map($source, UserDTO::class, [
 ]);
 ```
 
+Like with the Symfony Serializer, a constructor argument excluded by the `allowed_attributes`, `ignored_attributes`,
+`groups` or `ignored_groups` options is considered as not provided: the value from `constructor_arguments` is used,
+otherwise the default value of the parameter, otherwise `null` when the parameter is nullable. When some required
+arguments are missing, a `MissingConstructorArgumentsException` listing all of them is thrown.
+

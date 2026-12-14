@@ -1,0 +1,4 @@
+AutoMapper\Tests\AutoMapperTest\ConstructorArgumentsContextFilters\WithDefault {
+  +foo: "a"
+  +bar: "y"
+}

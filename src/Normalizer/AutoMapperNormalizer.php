@@ -57,9 +57,9 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
         try {
             return $this->autoMapper->map($object, 'array', $this->createAutoMapperContext($format, $context));
         } catch (CircularReferenceException $e) {
-            throw new SymfonyCircularReferenceException($e->getMessage(), $e->getCode(), $e);
+            throw self::circularReferenceException($e);
         } catch (MissingConstructorArgumentsException $e) {
-            throw new SymfonyMissingConstructorArgumentsException($e->getMessage(), $e->getCode(), $e, $e->missingArguments, $e->class);
+            throw self::missingConstructorArgumentsException($e);
         }
     }
 
@@ -84,10 +84,40 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
         try {
             return $this->autoMapper->map($data, $type, $autoMapperContext);
         } catch (CircularReferenceException $e) {
-            throw new SymfonyCircularReferenceException($e->getMessage(), $e->getCode(), $e);
+            throw self::circularReferenceException($e);
         } catch (MissingConstructorArgumentsException $e) {
-            throw new SymfonyMissingConstructorArgumentsException($e->getMessage(), $e->getCode(), $e, $e->missingArguments, $e->class);
+            throw self::missingConstructorArgumentsException($e);
         }
+    }
+
+    /**
+     * Report the exception with the message of the Symfony Serializer.
+     */
+    private static function circularReferenceException(CircularReferenceException $e): SymfonyCircularReferenceException
+    {
+        if (null === $e->type || null === $e->limit) {
+            return new SymfonyCircularReferenceException($e->getMessage(), $e->getCode(), $e);
+        }
+
+        return new SymfonyCircularReferenceException(\sprintf('A circular reference has been detected when serializing the object of class "%s" (configured limit: %d).', $e->type, $e->limit), $e->getCode(), $e);
+    }
+
+    /**
+     * Report the exception with the message of the Symfony Serializer.
+     */
+    private static function missingConstructorArgumentsException(MissingConstructorArgumentsException $e): SymfonyMissingConstructorArgumentsException
+    {
+        if (null === $e->class || [] === $e->missingArguments) {
+            return new SymfonyMissingConstructorArgumentsException($e->getMessage(), $e->getCode(), $e, $e->missingArguments, $e->class);
+        }
+
+        return new SymfonyMissingConstructorArgumentsException(
+            \sprintf('Cannot create an instance of "%s" from serialized data because its constructor requires the following parameters to be present : "$%s".', $e->class, implode('", "$', $e->missingArguments)),
+            $e->getCode(),
+            $e,
+            $e->missingArguments,
+            $e->class,
+        );
     }
 
     /**
