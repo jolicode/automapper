@@ -17,6 +17,7 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
+use Symfony\Component\Serializer\Normalizer\UidNormalizer;
 
 /**
  * Bridge for symfony/serializer.
@@ -38,6 +39,7 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
         AbstractObjectNormalizer::SKIP_NULL_VALUES => MapperContext::SKIP_NULL_VALUES,
         DateTimeNormalizer::FORMAT_KEY => MapperContext::DATETIME_FORMAT,
         DateTimeNormalizer::TIMEZONE_KEY => MapperContext::DATETIME_TIMEZONE,
+        UidNormalizer::NORMALIZATION_FORMAT_KEY => MapperContext::UID_FORMAT, // same values, RFC 9562 being an alias of RFC 4122
     ];
 
     public function __construct(

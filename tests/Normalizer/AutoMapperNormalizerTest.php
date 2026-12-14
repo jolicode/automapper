@@ -13,6 +13,7 @@ use AutoMapper\Tests\AutoMapperBuilder;
 use AutoMapper\Tests\AutoMapperTestCase;
 use AutoMapper\Tests\Fixtures;
 use AutoMapper\Tests\Fixtures\ObjectWithDateTime;
+use AutoMapper\Tests\Fixtures\ObjectWithUid;
 use AutoMapper\Tests\Normalizer\Features\AttributesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\CallbacksTestTrait;
 use AutoMapper\Tests\Normalizer\Features\CircularReferenceDummy;
@@ -29,6 +30,9 @@ use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
+use Symfony\Component\Serializer\Normalizer\UidNormalizer;
+use Symfony\Component\Uid\Ulid;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * @author Baptiste Leduc <baptiste.leduc@gmail.com>
@@ -133,7 +137,7 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         self::assertFalse($this->normalizer->supportsNormalization(new \DateInterval('P1D')));
         self::assertFalse($this->normalizer->supportsNormalization(new \DateTimeZone('UTC')));
         self::assertFalse($this->normalizer->supportsNormalization(Fixtures\AddressType::FLAT));
-        self::assertFalse($this->normalizer->supportsNormalization(\Symfony\Component\Uid\Uuid::v4()));
+        self::assertFalse($this->normalizer->supportsNormalization(Uuid::v4()));
     }
 
     public function testSupportsDenormalization(): void
@@ -285,6 +289,42 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         );
 
         self::assertSame('2021-01-01 12:00:00 Europe/Paris', $object->dateTime->format('Y-m-d H:i:s e'));
+    }
+
+    public function testItUsesSerializerUidFormatBasedOnSerializerContext(): void
+    {
+        $object = new ObjectWithUid(Uuid::fromString('9b7541de-6f87-43da-a4b4-1e6e5c6d6d6d'), Ulid::fromString('01FWMT21GP4X2SK0NV0XFAAN3E'));
+
+        self::assertEquals(
+            ['uuid' => $object->uuid->toBase58(), 'ulid' => $object->ulid->toBase58()],
+            $this->normalizer->normalize($object, 'json', [UidNormalizer::NORMALIZATION_FORMAT_KEY => UidNormalizer::NORMALIZATION_FORMAT_BASE58])
+        );
+
+        self::assertEquals(
+            ['uuid' => $object->uuid->toRfc4122(), 'ulid' => $object->ulid->toRfc4122()],
+            $this->normalizer->normalize($object, 'json', [UidNormalizer::NORMALIZATION_FORMAT_KEY => UidNormalizer::NORMALIZATION_FORMAT_RFC4122])
+        );
+
+        self::assertEquals(
+            ['uuid' => (string) $object->uuid, 'ulid' => (string) $object->ulid],
+            $this->normalizer->normalize($object, 'json', [UidNormalizer::NORMALIZATION_FORMAT_KEY => UidNormalizer::NORMALIZATION_FORMAT_CANONICAL])
+        );
+
+        // the serializer key wins over the AutoMapper one, like the other keys of the serializer context
+        self::assertEquals(
+            ['uuid' => $object->uuid->toBase32(), 'ulid' => $object->ulid->toBase32()],
+            $this->normalizer->normalize($object, 'json', [UidNormalizer::NORMALIZATION_FORMAT_KEY => UidNormalizer::NORMALIZATION_FORMAT_BASE32, MapperContext::UID_FORMAT => 'base58'])
+        );
+
+        self::assertEquals(
+            $object,
+            $this->normalizer->denormalize(
+                ['uuid' => $object->uuid->toBase58(), 'ulid' => $object->ulid->toRfc4122()],
+                ObjectWithUid::class,
+                'json',
+                [UidNormalizer::NORMALIZATION_FORMAT_KEY => UidNormalizer::NORMALIZATION_FORMAT_BASE58]
+            )
+        );
     }
 
     protected function getNormalizerForAttributes(): NormalizerInterface
