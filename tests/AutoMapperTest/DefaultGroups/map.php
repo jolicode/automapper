@@ -37,5 +37,11 @@ return (static function () {
 
     yield 'target-class' => $autoMapper->map(new Author(), AuthorDTO::class, ['groups' => ['AuthorDTO'], 'enable_default_groups' => true]);
 
+    yield 'ignored-default' => $autoMapper->map(new Author(), AuthorDTO::class, ['ignored_groups' => ['Default'], 'enable_default_groups' => true]);
+
+    yield 'ignored-class' => $autoMapper->map(new Author(), AuthorDTO::class, ['groups' => ['custom'], 'ignored_groups' => ['Author'], 'enable_default_groups' => true]);
+
+    yield 'ignored-default-disabled' => $autoMapper->map(new Author(), AuthorDTO::class, ['ignored_groups' => ['Default']]);
+
     yield 'custom' => $autoMapper->map(new Author(), AuthorDTO::class, ['groups' => ['custom'], 'enable_default_groups' => true]);
 })();
