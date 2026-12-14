@@ -432,7 +432,7 @@ final class MetadataFactory
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializerGroupListener($classMetadataFactory));
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializerIgnoreListener($classMetadataFactory));
             // copies the property metadata into its variants, so it must run after the other listeners
-            $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializedNameListener($classMetadataFactory), -128);
+            $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializedNameListener($classMetadataFactory, $reflectionExtractor), -128);
             $eventDispatcher->addListener(GenerateMapperEvent::class, new ClassDiscriminatorListener(new ClassDiscriminatorFromClassMetadata($classMetadataFactory), $configuration));
         } elseif (null !== $nameConverter) {
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new NameConverterListener($nameConverter));

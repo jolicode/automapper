@@ -46,7 +46,7 @@ return static function (ContainerConfigurator $container) {
 
         // copies the property metadata into its variants, so it must run after the other listeners
         ->set(SerializedNameListener::class)
-            ->args([service('serializer.mapping.class_metadata_factory')])
+            ->args([service('serializer.mapping.class_metadata_factory'), service('automapper.property_info.reflection_extractor')])
             ->tag('kernel.event_listener', ['event' => PropertyMetadataEvent::class, 'priority' => -128])
     ;
 };
