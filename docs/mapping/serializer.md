@@ -173,6 +173,21 @@ abstract class Pet
 }
 ```
 
+When the data has no type property (or a `null` one), the class of the `defaultType` of the discriminator map is
+created, like the Symfony Serializer does. An unknown type value still fails.
+
+```php
+#[DiscriminatorMap(typeProperty: 'type', mapping: [
+    'dog' => Dog::class,
+    'cat' => Cat::class,
+], defaultType: 'cat')]
+abstract class Pet
+{
+}
+
+$autoMapper->map(['name' => 'Tom'], Pet::class); // Cat
+```
+
 When several types map to the same class, the first one is written by default. Enable the `discriminatorTypeFromObject`
 configuration option (`discriminator_type_from_object` in the bundle) to read the type from the discriminator property
 of the object, like the Symfony Serializer does since 8.2: the property is read by reflection, whatever its visibility,

@@ -10,6 +10,8 @@ final readonly class Discriminator
         /** @var array<string, class-string> */
         public array $mapping,
         public ?string $propertyName = null,
+        /** Type used when the discriminator property is missing from the source */
+        public ?string $defaultType = null,
     ) {
     }
 }

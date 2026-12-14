@@ -122,6 +122,25 @@ final readonly class DiscriminatorStatementsGenerator
             'stmts' => $discriminateStatements,
         ]);
 
+        // Like the Symfony Serializer, the default type is used when the discriminator property is missing
+        if (!$this->fromSource && $defaultMapper = $this->classDiscriminatorResolver->getDefaultMapper($metadata, $this->fromSource)) {
+            $if->else = new Stmt\Else_([
+                new Stmt\Return_(
+                    new Expr\MethodCall(
+                        new Expr\ArrayDimFetch(
+                            new Expr\PropertyFetch(new Expr\Variable('this'), 'mappers'),
+                            new Scalar\String_($defaultMapper->name)
+                        ),
+                        'map',
+                        [
+                            new Arg($variableRegistry->getSourceInput()),
+                            new Arg(new Expr\Variable('context')),
+                        ]
+                    )
+                ),
+            ]);
+        }
+
         $statements = [$if];
 
         if ($cannotCreateTarget) {

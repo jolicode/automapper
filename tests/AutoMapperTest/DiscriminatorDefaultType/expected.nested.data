@@ -1,0 +1,10 @@
+AutoMapper\Tests\AutoMapperTest\DiscriminatorDefaultType\Zoo {
+  +animals: [
+    AutoMapper\Tests\AutoMapperTest\DiscriminatorDefaultType\Cat {
+      +name: "Tom"
+    }
+    AutoMapper\Tests\AutoMapperTest\DiscriminatorDefaultType\Dog {
+      +name: "Rex"
+    }
+  ]
+}
