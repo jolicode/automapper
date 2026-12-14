@@ -36,6 +36,7 @@ class AutoMapperBuilder
         bool $unionTriesEachClass = false,
         bool $objectMapperNestedTransformReceivesSource = false,
         bool $propertiesInDeclarationOrder = false,
+        bool $ungroupedContextIncludesAllProperties = false,
     ): AutoMapper {
         $skipCacheRemove = $_SERVER['SKIP_CACHE_REMOVE'] ?? false;
 
@@ -54,6 +55,7 @@ class AutoMapperBuilder
             unionTriesEachClass: $unionTriesEachClass,
             objectMapperNestedTransformReceivesSource: $objectMapperNestedTransformReceivesSource,
             propertiesInDeclarationOrder: $propertiesInDeclarationOrder,
+            ungroupedContextIncludesAllProperties: $ungroupedContextIncludesAllProperties,
         );
 
         return AutoMapper::create(

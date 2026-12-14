@@ -24,6 +24,7 @@ $configuration = new Configuration(
     discriminatorTypeFromObject: false,
     unionTriesEachClass: false,
     objectMapperNestedTransformReceivesSource: true,
+    ungroupedContextIncludesAllProperties: true,
 );
 $autoMapper = AutoMapper::create(configuration: $configuration);
 ```
@@ -124,3 +125,12 @@ of the `#[Map]` attribute of a nested object receives, like with the Symfony Obj
 the parent source and the parent target. Otherwise, it receives a new target instance, the nested object and `null`.
 The transform of the root object always receives a new target instance, the source and `null`.
 Not setting this option is deprecated, set it explicitly.
+
+* `ungroupedContextIncludesAllProperties` (default: `false`, will be `true` in 11.0)
+
+When set to true, like the Symfony Serializer, every property is mapped when the context has no groups or an empty
+`groups` array, including the properties with a Symfony `#[Groups]` attribute. Otherwise, only the properties without
+groups are mapped. The properties with groups defined by `#[MapTo]` or `#[MapFrom]` are still only mapped when the
+context contains one of them. See [Groups](../mapping/groups.md#context-without-groups).
+
+Not setting this option is deprecated: set it explicitly to `true` to opt in, or to `false` to keep the current behavior.

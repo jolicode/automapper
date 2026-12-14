@@ -18,6 +18,7 @@ automapper:
   allow_readonly_target_to_populate: false
   discriminator_type_from_object: false
   union_tries_each_class: false
+  ungrouped_context_includes_all_properties: true
   properties_in_declaration_order: false
   remove_default_properties: true
   normalizer:
@@ -70,6 +71,7 @@ automapper:
   to populate if set to `false`.
 * `discriminator_type_from_object` (default: `false`, will be `true` in 11.0): When several types of a discriminator map share the class of the source object, write the type held by the object instead of the first one. Not setting it is deprecated;
 * `union_tries_each_class` (default: `false`, will be `true` in 11.0): When an array is mapped into a union of classes, use the first class whose constructor arguments are present in the array instead of always the same class. Not setting it is deprecated;
+* `ungrouped_context_includes_all_properties` (default: `false`, will be `true` in 11.0): When the context has no groups, map every property, including the ones with a Symfony `#[Groups]` attribute, like the Symfony Serializer, instead of only the properties without groups. Not setting it is deprecated;
 * `properties_in_declaration_order` (default: `false`): Map the properties in the order they are declared in the class,
   like the Symfony Serializer, so the keys of an array or a JSON document follow this order, instead of sorting them by
   name;

@@ -58,10 +58,11 @@ final readonly class MapperGenerator
             $cachedReflectionStatementsGenerator,
             $expressionLanguage,
             (bool) $configuration->objectMapperNestedTransformReceivesSource,
+            $configuration->ungroupedContextIncludesAllProperties,
         );
 
         $this->jsonMapMethodStatementsGenerator = new JsonMapMethodStatementsGenerator(
-            new JsonPropertyStatementsGenerator(new PropertyConditionsGenerator($expressionLanguage)),
+            new JsonPropertyStatementsGenerator(new PropertyConditionsGenerator($expressionLanguage, ungroupedContextIncludesAllProperties: $configuration->ungroupedContextIncludesAllProperties)),
         );
 
         $this->injectMapperMethodStatementsGenerator = new InjectMapperMethodStatementsGenerator();

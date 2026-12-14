@@ -90,6 +90,18 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         self::assertEquals($expected['age'], $normalized['age']);
     }
 
+    public function testNormalizeWithoutGroupsIncludesGroupedProperties(): void
+    {
+        $normalizer = new AutoMapperNormalizer(AutoMapperBuilder::buildAutoMapper(
+            classPrefix: 'AutoMapperUngroupedContext_',
+            ungroupedContextIncludesAllProperties: true,
+        ));
+
+        $this->assertEqualsCanonicalizing(['noGroup', 'customGroup', 'defaultGroup', 'classGroup'], array_keys($normalizer->normalize(new Fixtures\Normalizer\DefaultGroupsDummy())));
+        $this->assertEqualsCanonicalizing(['noGroup', 'customGroup', 'defaultGroup', 'classGroup'], array_keys($normalizer->normalize(new Fixtures\Normalizer\DefaultGroupsDummy(), null, ['enable_default_groups' => true, 'groups' => []])));
+        $this->assertEqualsCanonicalizing(['customGroup', 'classGroup'], array_keys($normalizer->normalize(new Fixtures\Normalizer\DefaultGroupsDummy(), null, ['enable_default_groups' => true, 'ignored_groups' => ['Default']])));
+    }
+
     public function testDenormalize(): void
     {
         $source = ['id' => 1, 'name' => 'Jack', 'age' => 37];

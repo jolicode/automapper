@@ -45,7 +45,7 @@ class FromSourceMappingExtractorTest extends AutoMapperTestCase
         );
 
         $this->fromSourceMappingExtractor = new FromSourceMappingExtractor(
-            new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false, objectMapperNestedTransformReceivesSource: false),
+            new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false, objectMapperNestedTransformReceivesSource: false, ungroupedContextIncludesAllProperties: false),
             $propertyInfoExtractor,
             $reflectionExtractor,
             $reflectionExtractor,

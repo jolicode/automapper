@@ -17,8 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a `propertiesInDeclarationOrder` configuration option (`properties_in_declaration_order` in the bundle) to map
   the properties in their declaration order, like the Symfony Serializer, instead of sorting them by name (the keys
   starting with `@`, like the JSON-LD keywords, stay first)
+- Add an `ungroupedContextIncludesAllProperties` configuration option (`ungrouped_context_includes_all_properties` in
+  the bundle) to map the properties with Symfony `#[Groups]` when the context has no groups, like the Symfony Serializer;
+  not setting it is deprecated, it will default to `true` in 11.0
 
 ### Fixed
+- With the `enable_default_groups` context option, ignoring the `Default` group or the class short name group
+  excludes the properties without groups, like the Symfony Serializer
 - Honour the `skip_uninitialized_values` option when a getter of the source reads an uninitialized typed
   property, instead of throwing an error
 - Stream `BcMath\Number` and `GMP` properties as numeric strings with the JSON streamer, map them from
