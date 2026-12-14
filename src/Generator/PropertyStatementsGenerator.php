@@ -88,6 +88,9 @@ final readonly class PropertyStatementsGenerator
             ];
         }
 
+        // the conditions are checked with the context of the mapper, the value is mapped with the context of the property
+        $propStatements = PropertyContextStatementsGenerator::wrap($variableRegistry, $propertyMetadata, $propStatements);
+
         $condition = $this->propertyConditionsGenerator->generate($metadata, $propertyMetadata);
 
         if ($condition) {

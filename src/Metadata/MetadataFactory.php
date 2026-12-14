@@ -21,6 +21,7 @@ use AutoMapper\EventListener\ObjectMapper\MapTargetListener;
 use AutoMapper\EventListener\Symfony\ClassDiscriminatorListener;
 use AutoMapper\EventListener\Symfony\NameConverterListener;
 use AutoMapper\EventListener\Symfony\SerializedNameListener;
+use AutoMapper\EventListener\Symfony\SerializerContextListener;
 use AutoMapper\EventListener\Symfony\SerializerGroupListener;
 use AutoMapper\EventListener\Symfony\SerializerIgnoreListener;
 use AutoMapper\EventListener\Symfony\SerializerMaxDepthListener;
@@ -378,6 +379,7 @@ final class MetadataFactory
                 $propertyMappedEvent->identifier ?? false,
                 $propertyMappedEvent->requiredGroups,
                 $propertyMappedEvent->excludedGroups,
+                $propertyMappedEvent->context,
             );
         }
 
@@ -431,6 +433,7 @@ final class MetadataFactory
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializerMaxDepthListener($classMetadataFactory));
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializerGroupListener($classMetadataFactory));
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializerIgnoreListener($classMetadataFactory));
+            $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializerContextListener($classMetadataFactory));
             // copies the property metadata into its variants, so it must run after the other listeners
             $eventDispatcher->addListener(PropertyMetadataEvent::class, new SerializedNameListener($classMetadataFactory), -128);
             $eventDispatcher->addListener(GenerateMapperEvent::class, new ClassDiscriminatorListener(new ClassDiscriminatorFromClassMetadata($classMetadataFactory), $configuration));

@@ -160,13 +160,17 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
     }
 
     /**
+     * Renames the options of a Serializer context that have another name in the AutoMapper context, the other ones
+     * are kept as is.
+     *
+     * @internal
+     *
      * @param array<string, mixed> $serializerContext
      *
-     * @return MapperContextArray
+     * @return array<string, mixed>
      */
-    private function createAutoMapperContext(?string $format = null, array $serializerContext = []): array
+    public static function translateSerializerContextKeys(array $serializerContext): array
     {
-        /** @var MapperContextArray $context */
         $context = [];
 
         foreach (self::SERIALIZER_CONTEXT_MAPPING as $serializerContextName => $autoMapperContextName) {
@@ -175,12 +179,27 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
             }
 
             $context[$autoMapperContextName] = $serializerContext[$serializerContextName] ?? null;
-            unset($serializerContext[$serializerContextName]);
         }
 
-        if (\is_scalar($context[MapperContext::IGNORED_GROUPS] ?? null)) {
-            $context[MapperContext::IGNORED_GROUPS] = (array) $context[MapperContext::IGNORED_GROUPS];
+        foreach ([MapperContext::GROUPS, MapperContext::IGNORED_GROUPS] as $groupsKey) {
+            if (\is_scalar($context[$groupsKey] ?? null)) {
+                $context[$groupsKey] = (array) $context[$groupsKey];
+            }
         }
+
+        return $context + array_diff_key($serializerContext, self::SERIALIZER_CONTEXT_MAPPING);
+    }
+
+    /**
+     * @param array<string, mixed> $serializerContext
+     *
+     * @return MapperContextArray
+     */
+    private function createAutoMapperContext(?string $format = null, array $serializerContext = []): array
+    {
+        /** @var MapperContextArray $context */
+        $context = self::translateSerializerContextKeys(array_intersect_key($serializerContext, self::SERIALIZER_CONTEXT_MAPPING));
+        $serializerContext = array_diff_key($serializerContext, self::SERIALIZER_CONTEXT_MAPPING);
 
         if (\array_key_exists(AbstractNormalizer::DEFAULT_CONSTRUCTOR_ARGUMENTS, $serializerContext) && is_iterable($serializerContext[AbstractNormalizer::DEFAULT_CONSTRUCTOR_ARGUMENTS])) {
             /**

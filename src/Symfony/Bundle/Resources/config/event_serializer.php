@@ -10,6 +10,7 @@ use AutoMapper\Configuration;
 use AutoMapper\EventListener\Symfony\ClassDiscriminatorListener;
 use AutoMapper\EventListener\Symfony\NameConverterListener;
 use AutoMapper\EventListener\Symfony\SerializedNameListener;
+use AutoMapper\EventListener\Symfony\SerializerContextListener;
 use AutoMapper\EventListener\Symfony\SerializerGroupListener;
 use AutoMapper\EventListener\Symfony\SerializerIgnoreListener;
 use AutoMapper\EventListener\Symfony\SerializerMaxDepthListener;
@@ -27,6 +28,10 @@ return static function (ContainerConfigurator $container) {
             ->tag('kernel.event_listener', ['event' => PropertyMetadataEvent::class, 'priority' => -64])
 
         ->set(SerializerIgnoreListener::class)
+            ->args([service('serializer.mapping.class_metadata_factory')])
+            ->tag('kernel.event_listener', ['event' => PropertyMetadataEvent::class, 'priority' => -64])
+
+        ->set(SerializerContextListener::class)
             ->args([service('serializer.mapping.class_metadata_factory')])
             ->tag('kernel.event_listener', ['event' => PropertyMetadataEvent::class, 'priority' => -64])
 

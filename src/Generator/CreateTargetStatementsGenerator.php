@@ -353,7 +353,7 @@ final readonly class CreateTargetStatementsGenerator
                 $variableRegistry->getSourceInput(),
                 new Expr\BinaryOp\Coalesce($assignVar, new Expr\ConstFetch(new Name('null'))),
             );
-            $propStatements = [...$propStatements, new Stmt\Expression(new Expr\Assign($assignVar, $output))];
+            $propStatements = PropertyContextStatementsGenerator::wrap($variableRegistry, $propertyMetadata, [...$propStatements, new Stmt\Expression(new Expr\Assign($assignVar, $output))]);
             $conditionDefined = $propertyMetadata->source->accessor->getIsDefinedExpression($variableRegistry->getSourceInput());
 
             $statements = [...$statements, ...(null === $conditionDefined ? $propStatements : [new Stmt\If_($conditionDefined, ['stmts' => $propStatements])])];
@@ -408,10 +408,10 @@ final readonly class CreateTargetStatementsGenerator
 
             $branches[] = [
                 $condition,
-                [
+                PropertyContextStatementsGenerator::wrap($variableRegistry, $propertyMetadata, [
                     ...$propStatements,
                     new Stmt\Expression(new Expr\Assign($assignVar, $output)),
-                ],
+                ]),
             ];
         }
 

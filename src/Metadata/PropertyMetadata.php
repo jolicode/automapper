@@ -17,9 +17,10 @@ use AutoMapper\Transformer\TransformerInterface;
 final class PropertyMetadata
 {
     /**
-     * @param string[]|null $groups
-     * @param string[]|null $requiredGroups groups of which at least one must be in the context, on top of the other groups checks
-     * @param string[]|null $excludedGroups groups of which none must be in the context
+     * @param string[]|null                            $groups
+     * @param string[]|null                            $requiredGroups groups of which at least one must be in the context, on top of the other groups checks
+     * @param string[]|null                            $excludedGroups groups of which none must be in the context
+     * @param array<string, array<string, mixed>>|null $context        options added to the context when mapping this property, by group (`*` for the ones applied whatever the groups)
      */
     public function __construct(
         public readonly SourcePropertyMetadata $source,
@@ -34,6 +35,7 @@ final class PropertyMetadata
         public bool $identifier = false,
         public ?array $requiredGroups = null,
         public ?array $excludedGroups = null,
+        public ?array $context = null,
     ) {
     }
 }
