@@ -24,8 +24,12 @@ use AutoMapper\Tests\Normalizer\Features\MaxDepthTestTrait;
 use AutoMapper\Tests\Normalizer\Features\ObjectToPopulateTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipNullValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipUninitializedValuesTestTrait;
+use AutoMapper\Tests\Normalizer\Features\TypedPropertiesObject;
+use AutoMapper\Tests\Normalizer\Features\TypedPropertiesObjectWithGetters;
 use AutoMapper\Tests\Normalizer\Features\TypeEnforcementTestTrait;
+use Symfony\Component\PropertyAccess\Exception\UninitializedPropertyException;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
+use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -241,7 +245,59 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         self::assertSame([
             MapperContext::NORMALIZER_FORMAT => 'json',
             MapperContext::CIRCULAR_REFERENCE_LIMIT => 1,
+            MapperContext::SKIP_UNINITIALIZED_VALUES => true,
         ], $context);
+    }
+
+    public function testNormalizeSkipsUninitializedValuesByDefault(): void
+    {
+        $expected = ['initialized' => 'value', 'initialized2' => 'value'];
+
+        $context = ['groups' => ['foo', 'bar']];
+
+        self::assertSame($expected, $this->normalizer->normalize(new TypedPropertiesObject(), null, $context));
+        self::assertSame($expected, $this->normalizer->normalize(new TypedPropertiesObjectWithGetters(), null, $context));
+        self::assertSame($expected, $this->normalizer->normalize(new TypedPropertiesObject(), null, [AbstractObjectNormalizer::SKIP_UNINITIALIZED_VALUES => null] + $context));
+    }
+
+    public function testNormalizeThrowsOnUninitializedValuesWhenNotSkipped(): void
+    {
+        foreach ([new TypedPropertiesObject(), new TypedPropertiesObjectWithGetters()] as $object) {
+            try {
+                $this->normalizer->normalize($object, null, [AbstractObjectNormalizer::SKIP_UNINITIALIZED_VALUES => false, 'groups' => ['foo']]);
+                self::fail('Normalizing an object with an uninitialized property should have failed');
+            } catch (UninitializedPropertyException $e) {
+                self::assertSame(\sprintf('The property "%s::$unInitialized" is not initialized.', TypedPropertiesObject::class), $e->getMessage());
+                self::assertInstanceOf(\Error::class, $e->getPrevious());
+            }
+        }
+    }
+
+    public function testNormalizeDoesNotConvertUnrelatedErrors(): void
+    {
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('Unrelated error');
+
+        $this->normalizer->normalize(new Fixtures\Normalizer\ThrowingGetterDummy());
+    }
+
+    public function testMapDoesNotSkipUninitializedValuesByDefault(): void
+    {
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('must not be accessed before initialization');
+
+        $this->autoMapper->map(new TypedPropertiesObjectWithGetters(), 'array', [MapperContext::GROUPS => ['foo']]);
+    }
+
+    /**
+     * Like the Symfony normalizers, an UninitializedPropertyException is thrown instead of an \Error.
+     */
+    public function testWithoutSkipUninitializedValues(): void
+    {
+        $this->expectException(UninitializedPropertyException::class);
+        $this->expectExceptionMessage('unInitialized');
+
+        $this->normalizer->normalize(new TypedPropertiesObjectWithGetters(), null, ['skip_uninitialized_values' => false, 'groups' => ['foo']]);
     }
 
     public function testItUsesSerializerDateFormatBasedOnSerializerContext(): void
