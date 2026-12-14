@@ -50,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Write the `@id`, `@type` and `@context` of the resource in JSON-LD when mapping an output DTO of an API Platform
   resource (declared as the `output` of its operations, or mapped from it with `#[Mapper(source: ...)]` or
   `#[Map(source: ...)]`), also when it is embedded; the IRI is built from the identifiers of the DTO
+- The `AutoMapperNormalizer` accepts the serializer `groups` context as a string (e.g. `'groups' => 'read'`), like
+  the Symfony Serializer
 
 ### Deprecated
 - Not setting the `discriminatorTypeFromObject` configuration option (`discriminator_type_from_object` in the bundle) is deprecated, it will default to `true` in 11.0

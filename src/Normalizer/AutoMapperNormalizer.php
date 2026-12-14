@@ -178,8 +178,11 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
             unset($serializerContext[$serializerContextName]);
         }
 
-        if (\is_scalar($context[MapperContext::IGNORED_GROUPS] ?? null)) {
-            $context[MapperContext::IGNORED_GROUPS] = (array) $context[MapperContext::IGNORED_GROUPS];
+        // like the Symfony AbstractNormalizer, a single group can be given as a string
+        foreach ([MapperContext::GROUPS, MapperContext::IGNORED_GROUPS] as $groupsKey) {
+            if (\is_scalar($context[$groupsKey] ?? null)) {
+                $context[$groupsKey] = (array) $context[$groupsKey];
+            }
         }
 
         if (\array_key_exists(AbstractNormalizer::DEFAULT_CONSTRUCTOR_ARGUMENTS, $serializerContext) && is_iterable($serializerContext[AbstractNormalizer::DEFAULT_CONSTRUCTOR_ARGUMENTS])) {
