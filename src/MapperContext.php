@@ -306,11 +306,13 @@ class MapperContext
     /**
      * Check whether an attribute is allowed to be mapped.
      *
+     * The attribute is matched by its name or by its alias: the PHP property name when denormalizing a renamed key.
+     *
      * @param MapperContextArray $context
      *
      * @internal
      */
-    public static function isAllowedAttribute(array $context, string $attribute, callable $valueIsNull, bool $valueIsUndefined): bool
+    public static function isAllowedAttribute(array $context, string $attribute, callable $valueIsNull, bool $valueIsUndefined, ?string $alias = null): bool
     {
         if (($context[self::SKIP_UNINITIALIZED_VALUES] ?? false) && $valueIsUndefined) {
             return false;
@@ -320,7 +322,7 @@ class MapperContext
             return false;
         }
 
-        if (($context[self::IGNORED_ATTRIBUTES] ?? false) && \in_array($attribute, $context[self::IGNORED_ATTRIBUTES], true)) {
+        if (($context[self::IGNORED_ATTRIBUTES] ?? false) && (\in_array($attribute, $context[self::IGNORED_ATTRIBUTES], true) || (null !== $alias && \in_array($alias, $context[self::IGNORED_ATTRIBUTES], true)))) {
             return false;
         }
 
@@ -330,6 +332,7 @@ class MapperContext
 
         return \in_array($attribute, $context[self::ALLOWED_ATTRIBUTES], true) // current field is allowed
             || isset($context[self::ALLOWED_ATTRIBUTES][$attribute]) // some nested fields are allowed
+            || (null !== $alias && (\in_array($alias, $context[self::ALLOWED_ATTRIBUTES], true) || isset($context[self::ALLOWED_ATTRIBUTES][$alias])))
         ;
     }
 
@@ -401,11 +404,14 @@ class MapperContext
     /**
      * Create a new context, and reload attribute mapping for it.
      *
+     * The nested attributes are looked up by the attribute name, then by its alias: the PHP property name when
+     * denormalizing a renamed key.
+     *
      * @param MapperContextArray $context
      *
      * @return MapperContextArray
      */
-    public static function withNewContext(array $context, string $attribute, mixed $deepObjectToPopulate = null): array
+    public static function withNewContext(array $context, string $attribute, mixed $deepObjectToPopulate = null, ?string $alias = null): array
     {
         $context[self::TARGET_TO_POPULATE] = $deepObjectToPopulate;
 
@@ -413,17 +419,35 @@ class MapperContext
             return $context;
         }
 
-        if (($context[self::IGNORED_ATTRIBUTES] ?? false) && \is_array($context[self::IGNORED_ATTRIBUTES][$attribute] ?? false)) {
-            $context[self::IGNORED_ATTRIBUTES] = $context[self::IGNORED_ATTRIBUTES][$attribute];
+        if (($context[self::IGNORED_ATTRIBUTES] ?? false) && null !== $ignoredAttributes = self::nestedAttributes($context[self::IGNORED_ATTRIBUTES], $attribute, $alias)) {
+            $context[self::IGNORED_ATTRIBUTES] = $ignoredAttributes;
         }
 
-        if (($context[self::ALLOWED_ATTRIBUTES] ?? false) && \is_array($context[self::ALLOWED_ATTRIBUTES][$attribute] ?? false)) {
-            $context[self::ALLOWED_ATTRIBUTES] = $context[self::ALLOWED_ATTRIBUTES][$attribute];
+        if (($context[self::ALLOWED_ATTRIBUTES] ?? false) && null !== $allowedAttributes = self::nestedAttributes($context[self::ALLOWED_ATTRIBUTES], $attribute, $alias)) {
+            $context[self::ALLOWED_ATTRIBUTES] = $allowedAttributes;
         } else {
             unset($context[self::ALLOWED_ATTRIBUTES]);
         }
 
         return $context;
+    }
+
+    /**
+     * @param array<array<string>|string> $attributes
+     *
+     * @return array<string>|null
+     */
+    private static function nestedAttributes(array $attributes, string $attribute, ?string $alias): ?array
+    {
+        if (\is_array($attributes[$attribute] ?? null)) {
+            return $attributes[$attribute];
+        }
+
+        if (null !== $alias && \is_array($attributes[$alias] ?? null)) {
+            return $attributes[$alias];
+        }
+
+        return null;
     }
 
     /**

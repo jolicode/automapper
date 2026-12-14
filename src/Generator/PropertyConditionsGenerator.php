@@ -173,6 +173,8 @@ final readonly class PropertyConditionsGenerator
      * ```php
      * MapperContext::isAllowedAttribute($context, 'propertyName', isset($source->field)).
      * ```
+     *
+     * When denormalizing a renamed key, the PHP property name is also given so that the context can use both names.
      */
     private function isAllowedAttribute(GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata): ?Expr
     {
@@ -182,7 +184,7 @@ final readonly class PropertyConditionsGenerator
 
         $variableRegistry = $metadata->variableRegistry;
 
-        return new Expr\StaticCall(new Name\FullyQualified(MapperContext::class), 'isAllowedAttribute', [
+        $args = [
             new Arg($variableRegistry->getContext()),
             new Arg(new Scalar\String_($propertyMetadata->source->property)),
             new Arg(new Expr\Closure([
@@ -190,7 +192,13 @@ final readonly class PropertyConditionsGenerator
                 'stmts' => [new Stmt\Return_($propertyMetadata->source->accessor->getIsNullExpression($variableRegistry->getSourceInput()))],
             ])),
             new Arg($this->isUndefinedExpression($metadata, $propertyMetadata)),
-        ]);
+        ];
+
+        if (null !== $propertyMetadata->attributeAlias) {
+            $args[] = new Arg(new Scalar\String_($propertyMetadata->attributeAlias));
+        }
+
+        return new Expr\StaticCall(new Name\FullyQualified(MapperContext::class), 'isAllowedAttribute', $args);
     }
 
     /**

@@ -49,6 +49,7 @@ final readonly class MergeIntoTargetTransformer implements TransformerInterface,
                 new Arg(new Expr\Variable('context')),
                 new Arg(new Scalar\String_($propertyMapping->source->property)),
                 new Arg($target),
+                ...(null !== $propertyMapping->attributeAlias ? [new Arg(new Scalar\String_($propertyMapping->attributeAlias))] : []),
             ])),
         ]);
 

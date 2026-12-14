@@ -68,6 +68,7 @@ final readonly class MergeIntoPropertyTransformer implements TransformerInterfac
                 new Arg(new Expr\Variable('context')),
                 new Arg(new Scalar\String_($propertyMapping->source->property)),
                 new Arg($existingValue),
+                ...(null !== $propertyMapping->attributeAlias ? [new Arg(new Scalar\String_($propertyMapping->attributeAlias))] : []),
             ])),
         ]), []];
     }

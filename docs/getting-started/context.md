@@ -68,9 +68,11 @@ $target = $autoMapper->map($source, UserDTO::class, [
 
 In this case only the `id` property will be mapped.
 
-> [!WARNING]
-> The mapper will only check the allowed attributes from the property name of the source object
-> and not the target object.
+> [!NOTE]
+> The allowed attributes are checked against the property names of the source object. When mapping from an array,
+> they are checked against the property names of the target object, like the Symfony Serializer, and also against the
+> keys of the array: with a `#[SerializedName('subproject_id')]` on a `$subproject` property, both `subproject` and
+> `subproject_id` can be used. The same goes for the ignored attributes.
 
 You can also provide a nested array to allow only specific attributes of nested objects.
 
