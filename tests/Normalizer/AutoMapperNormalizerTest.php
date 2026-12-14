@@ -25,10 +25,15 @@ use AutoMapper\Tests\Normalizer\Features\ObjectToPopulateTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipNullValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipUninitializedValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\TypeEnforcementTestTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
+use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
+use Symfony\Component\Serializer\Serializer;
 
 /**
  * @author Baptiste Leduc <baptiste.leduc@gmail.com>
@@ -151,10 +156,117 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         self::assertFalse($this->normalizer->supportsDenormalization('flat', Fixtures\AddressType::class));
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
+    #[DataProvider('provideUnsupportedNormalizationContext')]
+    public function testDoesNotSupportNormalizationWithUnsupportedContext(array $context): void
+    {
+        self::assertFalse($this->normalizer->supportsNormalization(new Fixtures\User(1, 'Jack', 37), null, $context));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function provideUnsupportedNormalizationContext(): iterable
+    {
+        yield 'callbacks' => [['callbacks' => ['name' => static fn ($value) => $value]]];
+        yield 'max_depth_handler' => [['max_depth_handler' => static fn () => null]];
+        yield 'preserve_empty_objects' => [['preserve_empty_objects' => true]];
+        yield 'empty_array_as_object' => [['empty_array_as_object' => true]];
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    #[DataProvider('provideUnsupportedDenormalizationContext')]
+    public function testDoesNotSupportDenormalizationWithUnsupportedContext(array $context): void
+    {
+        self::assertFalse($this->normalizer->supportsDenormalization(['id' => 1], Fixtures\User::class, null, $context));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function provideUnsupportedDenormalizationContext(): iterable
+    {
+        yield 'callbacks' => [['callbacks' => ['name' => static fn ($value) => $value]]];
+        yield 'collect_denormalization_errors' => [['collect_denormalization_errors' => true]];
+        yield 'collect_extra_attributes_errors' => [['collect_extra_attributes_errors' => true]];
+        yield 'not_normalizable_value_exceptions' => [['not_normalizable_value_exceptions' => []]];
+        yield 'extra_attributes_exceptions' => [['extra_attributes_exceptions' => []]];
+        yield 'allow_extra_attributes' => [['allow_extra_attributes' => false]];
+        yield 'skip_invalid_attributes' => [['skip_invalid_attributes' => true]];
+        yield 'disable_type_enforcement' => [['disable_type_enforcement' => true]];
+        yield 'filter_bool' => [['filter_bool' => true]];
+        yield 'enable_type_conversion enabled' => [['enable_type_conversion' => true]];
+        yield 'enable_type_conversion disabled' => [['enable_type_conversion' => false]];
+        yield 'require_all_properties' => [['require_all_properties' => true]];
+        yield 'allow_invalid_values' => [['allow_invalid_values' => true]];
+    }
+
+    public function testSupportsContextWithSymfonyDefaultValues(): void
+    {
+        $context = [
+            'callbacks' => [],
+            'max_depth_handler' => null,
+            'preserve_empty_objects' => false,
+            'empty_array_as_object' => false,
+            'collect_denormalization_errors' => false,
+            'collect_extra_attributes_errors' => false,
+            'allow_extra_attributes' => true,
+            'skip_invalid_attributes' => false,
+            'disable_type_enforcement' => false,
+            'filter_bool' => false,
+            'enable_type_conversion' => null,
+            'require_all_properties' => false,
+            'allow_invalid_values' => false,
+        ];
+
+        self::assertTrue($this->normalizer->supportsNormalization(new Fixtures\User(1, 'Jack', 37), null, $context));
+        self::assertTrue($this->normalizer->supportsDenormalization(['id' => 1], Fixtures\User::class, null, $context));
+    }
+
+    public function testSupportIsNotCacheable(): void
+    {
+        self::assertSame(['object' => false], $this->normalizer->getSupportedTypes(null));
+    }
+
+    public function testObjectNormalizerHandlesUnsupportedContext(): void
+    {
+        $serializer = new Serializer([
+            $this->normalizer,
+            new ObjectNormalizer(propertyTypeExtractor: new ReflectionExtractor()),
+        ]);
+
+        $user = new Fixtures\User(1, 'Jack', 37);
+
+        // the AutoMapper normalizes the object without the unsupported options
+        self::assertArrayHasKey('_id', $serializer->normalize($user));
+
+        $normalized = $serializer->normalize($user, null, [
+            AbstractNormalizer::ATTRIBUTES => ['name', 'age'],
+            AbstractNormalizer::CALLBACKS => ['name' => static fn (string $name) => strtoupper($name)],
+        ]);
+        self::assertSame(['name' => 'JACK', 'age' => 37], $normalized);
+
+        try {
+            $serializer->denormalize(['foo' => 'not an int'], Fixtures\IntDTO::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+            self::fail('A PartialDenormalizationException should have been thrown.');
+        } catch (PartialDenormalizationException $exception) {
+            // Symfony >= 8.1 deprecates getErrors()
+            $errors = method_exists($exception, 'getNotNormalizableValueErrors') ? $exception->getNotNormalizableValueErrors() : $exception->getErrors();
+            self::assertCount(1, $errors);
+            self::assertSame('foo', $errors[0]->getPath());
+        }
+    }
+
     public function testDoesNotPreemptDedicatedNormalizers(): void
     {
         // a serializer stack where AutoMapper has a higher priority than the core normalizers
-        $serializer = new \Symfony\Component\Serializer\Serializer([
+        $serializer = new Serializer([
             $this->normalizer,
             new DateTimeNormalizer(),
             new \Symfony\Component\Serializer\Normalizer\BackedEnumNormalizer(),

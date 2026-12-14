@@ -40,6 +40,32 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
         DateTimeNormalizer::TIMEZONE_KEY => MapperContext::DATETIME_TIMEZONE,
     ];
 
+    /**
+     * Context options changing the normalization that the AutoMapper does not implement, with their Symfony default value.
+     */
+    private const array UNSUPPORTED_NORMALIZATION_CONTEXT = [
+        'max_depth_handler' => null, // AbstractObjectNormalizer::MAX_DEPTH_HANDLER
+        'preserve_empty_objects' => false, // AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS
+        'empty_array_as_object' => false, // Serializer::EMPTY_ARRAY_AS_OBJECT
+    ];
+
+    /**
+     * Context options changing the denormalization that the AutoMapper does not implement, with their Symfony default value.
+     */
+    private const array UNSUPPORTED_DENORMALIZATION_CONTEXT = [
+        'collect_denormalization_errors' => false, // DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS
+        'collect_extra_attributes_errors' => false, // DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS, Symfony >= 8.1
+        'allow_extra_attributes' => true, // AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES
+        'skip_invalid_attributes' => false, // AbstractNormalizer::SKIP_INVALID_ATTRIBUTES, Symfony >= 8.2
+        'disable_type_enforcement' => false, // AbstractObjectNormalizer::DISABLE_TYPE_ENFORCEMENT
+        'filter_bool' => false, // AbstractNormalizer::FILTER_BOOL
+        'require_all_properties' => false, // AbstractNormalizer::REQUIRE_ALL_PROPERTIES
+        'allow_invalid_values' => false, // BackedEnumNormalizer::ALLOW_INVALID_VALUES
+        // set by the Serializer in the context of the nested denormalizations when the errors are collected
+        'not_normalizable_value_exceptions' => null,
+        'extra_attributes_exceptions' => null,
+    ];
+
     public function __construct(
         private AutoMapperInterface $autoMapper,
         private ?MetadataRegistry $onlyMetadataRegistry = null,
@@ -107,6 +133,10 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
             return false;
         }
 
+        if (!$this->supportsContext($context, self::UNSUPPORTED_NORMALIZATION_CONTEXT)) {
+            return false;
+        }
+
         if ($this->onlyMetadataRegistry === null) {
             return true;
         }
@@ -127,6 +157,16 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
             return false;
         }
 
+        if (!$this->supportsContext($context, self::UNSUPPORTED_DENORMALIZATION_CONTEXT)) {
+            return false;
+        }
+
+        // the AutoMapper does not convert the strings to the type of the property depending on this option,
+        // which is set by the ObjectNormalizer for the nested denormalizations
+        if (isset($context['enable_type_conversion'])) { // AbstractObjectNormalizer::ENABLE_TYPE_CONVERSION
+            return false;
+        }
+
         if ($this->onlyMetadataRegistry === null) {
             return true;
         }
@@ -134,29 +174,51 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
         return $this->onlyMetadataRegistry->has('array', $type, true);
     }
 
+    /**
+     * The support depends on the context, which lets the ObjectNormalizer handle the options not implemented by the
+     * AutoMapper, so it is never cacheable.
+     */
     public function getSupportedTypes(?string $format): array
     {
         if ($this->onlyMetadataRegistry === null) {
-            return ['object' => true];
+            return ['object' => false];
         }
 
         $types = [];
 
         foreach ($this->onlyMetadataRegistry as $metadata) {
             if ($metadata->source === 'array') {
-                $hasTarget = $this->onlyMetadataRegistry->has($metadata->target, 'array', true);
-
-                // Only cache when both source and target exist in the registry
-                $types[$metadata->target] = $hasTarget;
+                $types[$metadata->target] = false;
             } elseif ($metadata->target === 'array') {
-                $hasSource = $this->onlyMetadataRegistry->has($metadata->target, 'array', true);
-
-                // Only cache when both source and target exist in the registry
-                $types[$metadata->source] = $hasSource;
+                $types[$metadata->source] = false;
             }
         }
 
         return $types;
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     * @param array<string, mixed> $unsupportedContext the unsupported options with their default value
+     */
+    private function supportsContext(array $context, array $unsupportedContext): bool
+    {
+        if (isset($context['callbacks']) && [] !== $context['callbacks']) { // AbstractNormalizer::CALLBACKS
+            return false;
+        }
+
+        foreach ($unsupportedContext as $option => $default) {
+            if (!isset($context[$option])) {
+                continue;
+            }
+
+            // a null default means that any value is unsupported
+            if (null === $default || (bool) $context[$option] !== $default) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
