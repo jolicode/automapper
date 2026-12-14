@@ -1,0 +1,7 @@
+AutoMapper\Exception\InvalidValueException {
+  +class: "AutoMapper\Exception\InvalidValueException"
+  +message: """
+    Parsing datetime string "" using format "Y-m-d\TH:i:sP" resulted in 1 errors: \n
+    at position 0: Not enough data available to satisfy format
+    """
+}
