@@ -83,6 +83,20 @@ trait GroupsTestTrait
         $this->assertEquals($obj, $normalized);
     }
 
+    public function testGroupsAsString(): void
+    {
+        $obj = new GroupDummy();
+        $obj->setFoo('foo');
+        $obj->setBar('bar');
+
+        $this->assertEquals(['bar' => 'bar'], $this->getNormalizerForGroups()->normalize($obj, null, ['groups' => 'c']));
+
+        $expected = new GroupDummy();
+        $expected->setFoo('foo');
+
+        $this->assertEquals($expected, $this->getDenormalizerForGroups()->denormalize(['foo' => 'foo', 'bar' => 'bar'], GroupDummy::class, null, ['groups' => 'a']));
+    }
+
     public function testNormalizeNoPropertyInGroup(): void
     {
         $normalizer = $this->getNormalizerForGroups();
