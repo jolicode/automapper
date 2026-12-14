@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   starting with `@`, like the JSON-LD keywords, stay first)
 
 ### Fixed
+- Apply the `allowed_attributes`, `ignored_attributes`, `groups` and `ignored_groups` options to the constructor
+  arguments like the Symfony Serializer: an excluded argument is not provided, so it takes its value from
+  `constructor_arguments`, its default value or `null`. All the missing constructor arguments are reported
+  together, and the normalizer throws the Symfony Serializer messages for missing constructor arguments and
+  circular references
 - Honour the `skip_uninitialized_values` option when a getter of the source reads an uninitialized typed
   property, instead of throwing an error
 - Stream `BcMath\Number` and `GMP` properties as numeric strings with the JSON streamer, map them from

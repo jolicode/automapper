@@ -1,0 +1,5 @@
+AutoMapper\Tests\AutoMapperTest\ConstructorArgumentsContextFilters\WithGroups {
+  +bar: "y"
+  +foo: "a"
+  +ungrouped: "u"
+}

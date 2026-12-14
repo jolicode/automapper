@@ -1,0 +1,8 @@
+[
+  "message" => "Cannot create an instance of "AutoMapper\Tests\AutoMapperTest\ConstructorArgumentsContextFilters\WithRequired" from mapping data because its constructor requires the following parameters to be present : "$foo", "$baz"."
+  "missingArguments" => [
+    "foo"
+    "baz"
+  ]
+  "class" => "AutoMapper\Tests\AutoMapperTest\ConstructorArgumentsContextFilters\WithRequired"
+]

@@ -57,46 +57,45 @@ final readonly class PropertyConditionsGenerator
             $conditions[] = $this->isAllowedAttribute($metadata, $propertyMetadata);
             $conditions[] = $this->skipUninitializedValue($metadata, $propertyMetadata);
 
-            if (!$propertyMetadata->disableGroupsCheck) {
-                $sourceDefaultGroups = $this->defaultGroups($metadata->mapperMetadata->isSourceArrayLike() ? null : $metadata->mapperMetadata->source);
-                $targetDefaultGroups = $this->defaultGroups($metadata->mapperMetadata->isTargetArrayLike() ? null : $metadata->mapperMetadata->target);
-                $defaultGroups = array_values(array_unique([...$sourceDefaultGroups, ...$targetDefaultGroups]));
-
-                $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->groups, $defaultGroups); // Property groups
-
-                if ($propertyMetadata->groups === null) {
-                    $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->source->groups, $sourceDefaultGroups); // Source groups
-                    $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->target->groups, $targetDefaultGroups); // Target groups
-                }
-
-                // Ignored groups exclude the property whatever its groups come from, even the overridden ones
-                $conditions[] = $this->ignoredGroupsCheck($metadata->variableRegistry, array_values(array_unique([
-                    ...$propertyMetadata->groups ?? [],
-                    ...$propertyMetadata->source->groups ?? [],
-                    ...$propertyMetadata->target->groups ?? [],
-                ])));
-
-                $conditions[] = $this->noGroupsCheck($metadata, $propertyMetadata, $defaultGroups);
-            }
+            $conditions = [...$conditions, ...$this->groupsConditions($metadata, $propertyMetadata)];
 
             $conditions[] = $this->maxDepthCheck($metadata, $propertyMetadata);
         }
 
+        return self::all($conditions);
+    }
+
+    /**
+     * The conditions filtering a constructor argument with the context, like Symfony does: the argument is mapped only
+     * when its attribute is allowed and its groups match, otherwise it is considered as not provided.
+     */
+    public function generateConstructorArgument(GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata): ?Expr
+    {
+        return self::all([
+            $this->isAllowedAttribute($metadata, $propertyMetadata, true),
+            ...$this->groupsConditions($metadata, $propertyMetadata, true),
+        ]);
+    }
+
+    /**
+     * If there is any conditions generated we encapsulate the mapping into it.
+     *
+     * ```php
+     * if (condition1 && condition2 && ...) {
+     *    ... // mapping statements
+     * }
+     * ```
+     *
+     * @param array<Expr|null> $conditions
+     */
+    private static function all(array $conditions): ?Expr
+    {
         $conditions = array_values(array_filter($conditions));
 
         if (!$conditions) {
             return null;
         }
 
-        /**
-         * If there is any conditions generated we encapsulate the mapping into it.
-         *
-         * ```php
-         * if (condition1 && condition2 && ...) {
-         *    ... // mapping statements
-         * }
-         * ```
-         */
         $condition = array_shift($conditions);
 
         while ($conditions) {
@@ -104,6 +103,56 @@ final readonly class PropertyConditionsGenerator
         }
 
         return $condition;
+    }
+
+    /**
+     * @param bool $allowedWithoutContextGroups like with Symfony when creating the object, the groups of the property
+     *                                          are not checked when the context has no groups
+     *
+     * @return list<Expr|null>
+     */
+    private function groupsConditions(GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata, bool $allowedWithoutContextGroups = false): array
+    {
+        if ($propertyMetadata->disableGroupsCheck) {
+            return [];
+        }
+
+        $conditions = [];
+
+        $sourceDefaultGroups = $this->defaultGroups($metadata->mapperMetadata->isSourceArrayLike() ? null : $metadata->mapperMetadata->source);
+        $targetDefaultGroups = $this->defaultGroups($metadata->mapperMetadata->isTargetArrayLike() ? null : $metadata->mapperMetadata->target);
+        $defaultGroups = array_values(array_unique([...$sourceDefaultGroups, ...$targetDefaultGroups]));
+
+        $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->groups, $defaultGroups); // Property groups
+
+        if ($propertyMetadata->groups === null) {
+            $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->source->groups, $sourceDefaultGroups); // Source groups
+            $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->target->groups, $targetDefaultGroups); // Target groups
+        }
+
+        if ($allowedWithoutContextGroups && null !== $groupsCondition = self::all($conditions)) {
+            /*
+             * !($context[MapperContext::GROUPS] ?? []) || (groups checks)
+             */
+            $conditions = [new Expr\BinaryOp\BooleanOr(
+                new Expr\BooleanNot(new Expr\BinaryOp\Coalesce(
+                    new Expr\ArrayDimFetch($metadata->variableRegistry->getContext(), new Scalar\String_(MapperContext::GROUPS)),
+                    new Expr\Array_(),
+                )),
+                $groupsCondition,
+            )];
+        }
+
+        // Ignored groups exclude the property whatever its groups come from, even the overridden ones
+        $conditions[] = $this->ignoredGroupsCheck($metadata->variableRegistry, array_values(array_unique([
+            ...$propertyMetadata->groups ?? [],
+            ...$propertyMetadata->source->groups ?? [],
+            ...$propertyMetadata->target->groups ?? [],
+        ])));
+
+        $conditions[] = $this->noGroupsCheck($metadata, $propertyMetadata, $defaultGroups);
+
+        return $conditions;
     }
 
     /**
@@ -174,13 +223,23 @@ final readonly class PropertyConditionsGenerator
      * MapperContext::isAllowedAttribute($context, 'propertyName', isset($source->field)).
      * ```
      */
-    private function isAllowedAttribute(GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata): ?Expr
+    private function isAllowedAttribute(GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata, bool $constructorArgument = false): ?Expr
     {
         if (!$propertyMetadata->source->accessor || !$metadata->checkAttributes) {
             return null;
         }
 
         $variableRegistry = $metadata->variableRegistry;
+
+        if ($constructorArgument) {
+            // a constructor argument is only filtered by the attributes, null and undefined values are handled by its default value
+            return new Expr\StaticCall(new Name\FullyQualified(MapperContext::class), 'isAllowedAttribute', [
+                new Arg($variableRegistry->getContext()),
+                new Arg(new Scalar\String_($propertyMetadata->source->property)),
+                new Arg(new Expr\ArrowFunction(['static' => true, 'expr' => new Expr\ConstFetch(new Name('false'))])),
+                new Arg(new Expr\ConstFetch(new Name('false'))),
+            ]);
+        }
 
         return new Expr\StaticCall(new Name\FullyQualified(MapperContext::class), 'isAllowedAttribute', [
             new Arg($variableRegistry->getContext()),

@@ -21,7 +21,6 @@ use PhpParser\Node\Scalar;
 use PhpParser\Node\StaticVar;
 use PhpParser\Node\Stmt;
 
-use function AutoMapper\PhpParser\create_expr_array_item;
 use function AutoMapper\PhpParser\create_scalar_int;
 
 /**
@@ -33,6 +32,7 @@ final readonly class CreateTargetStatementsGenerator
         private DiscriminatorStatementsGenerator $discriminatorStatementsGeneratorSource,
         private DiscriminatorStatementsGenerator $discriminatorStatementsGeneratorTarget,
         private CachedReflectionStatementsGenerator $cachedReflectionStatementsGenerator,
+        private PropertyConditionsGenerator $propertyConditionsGenerator,
     ) {
     }
 
@@ -234,6 +234,8 @@ final readonly class CreateTargetStatementsGenerator
 
         $createObjectStatements = [];
         $constructVar = $metadata->variableRegistry->getVariableWithUniqueName('constructArgs');
+        $missingVar = $metadata->variableRegistry->getVariableWithUniqueName('missingConstructorArgs');
+        $hasRequiredArguments = false;
         $variadicVar = null;
 
         foreach ($targetConstructor->getParameters() as $constructorParameter) {
@@ -264,11 +266,15 @@ final readonly class CreateTargetStatementsGenerator
             }
 
             if ([] !== $propertiesMetadata) {
-                $propertyStatements = $this->constructorArgument($assignVar, $metadata, $propertiesMetadata, $constructorParameter);
+                $propertyStatements = $this->constructorArgument($assignVar, $missingVar, $metadata, $propertiesMetadata, $constructorParameter);
             }
 
             if (null === $propertyStatements) {
-                $propertyStatements = $this->constructorArgumentWithoutSource($assignVar, $metadata, $constructorParameter);
+                $propertyStatements = $this->constructorArgumentWithoutSource($assignVar, $missingVar, $metadata, $constructorParameter);
+            }
+
+            if (!$constructorParameter->isDefaultValueAvailable() && !$constructorParameter->isVariadic() && !$constructorParameter->allowsNull()) {
+                $hasRequiredArguments = true;
             }
 
             if ([] !== $mergedPropertiesMetadata) {
@@ -287,6 +293,39 @@ final readonly class CreateTargetStatementsGenerator
             $createObjectStatements = [
                 new Stmt\Expression(new Expr\Assign($variadicVar, new Expr\Array_())),
                 ...$createObjectStatements,
+            ];
+        }
+
+        if ($hasRequiredArguments) {
+            /*
+             * All the missing arguments are reported together
+             *
+             * $missingConstructorArgs = [];
+             * ... // constructor arguments statements, adding the name of each missing argument
+             * if ([] !== $missingConstructorArgs) {
+             *     throw new MissingConstructorArgumentsException(sprintf('... : "$%s".', implode('", "$', $missingConstructorArgs)), 0, null, $missingConstructorArgs, 'Target');
+             * }
+             */
+            $createObjectStatements = [
+                new Stmt\Expression(new Expr\Assign($missingVar, new Expr\Array_())),
+                ...$createObjectStatements,
+                new Stmt\If_(new Expr\BinaryOp\NotIdentical(new Expr\Array_(), $missingVar), [
+                    'stmts' => [
+                        new Stmt\Expression(new Expr\Throw_(new Expr\New_(new Name\FullyQualified(MissingConstructorArgumentsException::class), [
+                            new Arg(new Expr\FuncCall(new Name('sprintf'), [
+                                new Arg(new Scalar\String_(\sprintf('Cannot create an instance of "%s" from mapping data because its constructor requires the following parameters to be present : "$%%s".', $metadata->mapperMetadata->target))),
+                                new Arg(new Expr\FuncCall(new Name('implode'), [
+                                    new Arg(new Scalar\String_('", "$')),
+                                    new Arg($missingVar),
+                                ])),
+                            ])),
+                            new Arg(create_scalar_int(0)),
+                            new Arg(new Expr\ConstFetch(new Name('null'))),
+                            new Arg($missingVar),
+                            new Arg(new Scalar\String_($metadata->mapperMetadata->target)),
+                        ]))),
+                    ],
+                ]),
             ];
         }
 
@@ -371,15 +410,17 @@ final readonly class CreateTargetStatementsGenerator
      *  } elseif (MapperContext::hasConstructorArgument($context, $target, 'propertyName')) {
      *      $constructarg['param'] = MapperContext::getConstructorArgument($context, $target, 'propertyName');
      *  } else {
-     *      // throw exception if no default expression and no null allowed
+     *      // add the argument to the missing ones if no default expression and no null allowed
      *  }
      * ```
+     *
+     * Like with Symfony, a value excluded by the context (attributes, ignored attributes, groups) is not provided.
      *
      * @param list<PropertyMetadata> $propertiesMetadata
      *
      * @return Stmt[]|null
      */
-    private function constructorArgument(Expr\ArrayDimFetch|Expr\Variable $assignVar, GeneratorMetadata $metadata, array $propertiesMetadata, \ReflectionParameter $parameter): ?array
+    private function constructorArgument(Expr\ArrayDimFetch|Expr\Variable $assignVar, Expr\Variable $missingVar, GeneratorMetadata $metadata, array $propertiesMetadata, \ReflectionParameter $parameter): ?array
     {
         $variableRegistry = $metadata->variableRegistry;
         $branches = [];
@@ -401,6 +442,11 @@ final readonly class CreateTargetStatementsGenerator
             [$output, $propStatements] = $propertyMetadata->transformer->transform($fieldValueExpr, $assignVar, $propertyMetadata, $variableRegistry->getUniqueVariableScope(), $variableRegistry->getSourceInput());
 
             $condition = PropertyConditionsGenerator::variantGroupsCheck($variableRegistry, $propertyMetadata);
+            $conditionAllowed = $this->propertyConditionsGenerator->generateConstructorArgument($metadata, $propertyMetadata);
+
+            if (null !== $conditionAllowed) {
+                $condition = null === $condition ? $conditionAllowed : new Expr\BinaryOp\BooleanAnd($condition, $conditionAllowed);
+            }
 
             if (null !== $conditionDefined) {
                 $condition = null === $condition ? $conditionDefined : new Expr\BinaryOp\BooleanAnd($condition, $conditionDefined);
@@ -420,23 +466,7 @@ final readonly class CreateTargetStatementsGenerator
         }
 
         $targetProperty = $propertiesMetadata[0]->target->property;
-        $defaultValueExpr = null;
-
-        if (!$parameter->isDefaultValueAvailable() && !$parameter->isVariadic()) {
-            if ($parameter->allowsNull()) {
-                $defaultValueExpr = new Expr\ConstFetch(new Name('null'));
-            } else {
-                $defaultValueExpr = new Expr\Throw_(new Expr\New_(new Name\FullyQualified(MissingConstructorArgumentsException::class), [
-                    new Arg(new Scalar\String_(\sprintf('Cannot create an instance of "%s" from mapping data because its constructor requires the following parameters to be present : "$%s".', $metadata->mapperMetadata->target, $targetProperty))),
-                    new Arg(create_scalar_int(0)),
-                    new Arg(new Expr\ConstFetch(new Name('null'))),
-                    new Arg(new Expr\Array_([
-                        create_expr_array_item(new Scalar\String_($targetProperty)),
-                    ])),
-                    new Arg(new Scalar\String_($metadata->mapperMetadata->target)),
-                ]));
-            }
-        }
+        $defaultValueStmt = $this->defaultValueStatement($assignVar, $missingVar, $parameter);
 
         if (1 === \count($branches) && null === $branches[0][0]) {
             return $branches[0][1];
@@ -471,15 +501,35 @@ final readonly class CreateTargetStatementsGenerator
             ],
         );
 
-        if ($defaultValueExpr) {
-            $if->else = new Stmt\Else_([
-                new Stmt\Expression(new Expr\Assign($assignVar, $defaultValueExpr)),
-            ]);
+        if (null !== $defaultValueStmt) {
+            $if->else = new Stmt\Else_([$defaultValueStmt]);
         }
 
         return [
             $if,
         ];
+    }
+
+    /**
+     * When the argument is not provided and has no default value: null when allowed, otherwise the argument is missing.
+     *
+     * ```php
+     * $constructArgs['param'] = null;
+     * // or
+     * $missingConstructorArgs[] = 'param';
+     * ```
+     */
+    private function defaultValueStatement(Expr\ArrayDimFetch|Expr\Variable $assignVar, Expr\Variable $missingVar, \ReflectionParameter $parameter): ?Stmt
+    {
+        if ($parameter->isDefaultValueAvailable() || $parameter->isVariadic()) {
+            return null;
+        }
+
+        if ($parameter->allowsNull()) {
+            return new Stmt\Expression(new Expr\Assign($assignVar, new Expr\ConstFetch(new Name('null'))));
+        }
+
+        return new Stmt\Expression(new Expr\Assign(new Expr\ArrayDimFetch($missingVar), new Scalar\String_($parameter->getName())));
     }
 
     /**
@@ -494,8 +544,8 @@ final readonly class CreateTargetStatementsGenerator
      *   if (MapperContext::hasConstructorArgument($context, $target, 'propertyName')) {}
      *       $constructArgs['paramName'] = MapperContext::getConstructorArgument($context, $target, 'propertyName');
      *   } else {
-     *       // throw exception if no default expression and no null allowed
-     *       throw new MissingConstructorArgumentsException('Cannot create an instance of "AutoMapper\Tests\Fixtures\ConstructorWithDefaultValuesAsObjects" from mapping data because its constructor requires the following parameters to be present : "$baz".', 0, null, ['baz'], 'AutoMapper\Tests\Fixtures\ConstructorWithDefaultValuesAsObjects');
+     *       // add the argument to the missing ones if no default expression and no null allowed
+     *       $missingConstructorArgs[] = 'paramName';
      *       // set null if no default expression and null allowed
      *       $constructArgs['paramName'] = null;
      *   }
@@ -503,26 +553,10 @@ final readonly class CreateTargetStatementsGenerator
      *
      * @return Stmt[]
      */
-    private function constructorArgumentWithoutSource(Expr\ArrayDimFetch|Expr\Variable $assignVar, GeneratorMetadata $metadata, \ReflectionParameter $constructorParameter): array
+    private function constructorArgumentWithoutSource(Expr\ArrayDimFetch|Expr\Variable $assignVar, Expr\Variable $missingVar, GeneratorMetadata $metadata, \ReflectionParameter $constructorParameter): array
     {
         $variableRegistry = $metadata->variableRegistry;
-        $defaultValueExpr = null;
-
-        if (!$constructorParameter->isDefaultValueAvailable() && !$constructorParameter->isVariadic()) {
-            if ($constructorParameter->allowsNull()) {
-                $defaultValueExpr = new Expr\ConstFetch(new Name('null'));
-            } else {
-                $defaultValueExpr = new Expr\Throw_(new Expr\New_(new Name\FullyQualified(MissingConstructorArgumentsException::class), [
-                    new Arg(new Scalar\String_(\sprintf('Cannot create an instance of "%s" from mapping data because its constructor requires the following parameters to be present : "$%s".', $metadata->mapperMetadata->target, $constructorParameter->getName()))),
-                    new Arg(create_scalar_int(0)),
-                    new Arg(new Expr\ConstFetch(new Name('null'))),
-                    new Arg(new Expr\Array_([
-                        create_expr_array_item(new Scalar\String_($constructorParameter->getName())),
-                    ])),
-                    new Arg(new Scalar\String_($constructorParameter->getName())),
-                ]));
-            }
-        }
+        $defaultValueStmt = $this->defaultValueStatement($assignVar, $missingVar, $constructorParameter);
 
         $if = new Stmt\If_(
             new Expr\StaticCall(new Name\FullyQualified(MapperContext::class), 'hasConstructorArgument', [
@@ -543,10 +577,8 @@ final readonly class CreateTargetStatementsGenerator
             ]
         );
 
-        if ($defaultValueExpr !== null) {
-            $if->else = new Stmt\Else_([
-                new Stmt\Expression(new Expr\Assign($assignVar, $defaultValueExpr)),
-            ]);
+        if (null !== $defaultValueStmt) {
+            $if->else = new Stmt\Else_([$defaultValueStmt]);
         }
 
         return [
