@@ -1,0 +1,6 @@
+[
+  "interval" => "-P3DT4H"
+  "nullableInterval" => null
+  "nullableTimezone" => null
+  "timezone" => "Europe/Paris"
+]

@@ -37,6 +37,7 @@ use AutoMapper\Transformer\ChainTransformerFactory;
 use AutoMapper\Transformer\CopyTransformerFactory;
 use AutoMapper\Transformer\DateIntervalTransformerFactory;
 use AutoMapper\Transformer\DateTimeTransformerFactory;
+use AutoMapper\Transformer\DateTimeZoneTransformerFactory;
 use AutoMapper\Transformer\DependentTransformerInterface;
 use AutoMapper\Transformer\DoctrineCollectionTransformerFactory;
 use AutoMapper\Transformer\EnumTransformerFactory;
@@ -465,6 +466,7 @@ final class MetadataFactory
             new DateTimeTransformerFactory(),
             new NumberTransformerFactory(),
             new DateIntervalTransformerFactory(),
+            new DateTimeZoneTransformerFactory(),
             new BuiltinTransformerFactory(),
             new ArrayShapeTransformerFactory($sourceTypeExtractor),
             new ArrayTransformerFactory(),

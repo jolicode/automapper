@@ -1,0 +1,1 @@
+"AutoMapper\Exception\InvalidArgumentException: Cannot create a "DateInterval" from "P1Y": it contains intervals not accepted by format "%rP%dDT%hH"."

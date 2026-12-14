@@ -60,7 +60,7 @@ return (static function () {
     $interval = new Interval();
     $interval->interval = new \DateInterval('P1Y2M3DT4H5M6S');
 
-    // only to a string, the array mapping keeps its behavior
+    // to a string or an array, like the Symfony normalizer
     yield 'interval-to-array' => $autoMapper->map($interval, 'array');
     yield 'interval-to-string' => $autoMapper->map($interval, IntervalAsString::class);
     yield 'interval-to-string-with-format' => $autoMapper->map($interval, IntervalAsString::class, [MapperContext::DATEINTERVAL_FORMAT => '%dD%hH']);

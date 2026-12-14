@@ -140,8 +140,8 @@ final class FromTargetMappingExtractor extends MappingExtractor
             return Type::string();
         }
 
-        // Transform date interval to string, only for the json document to keep the existing array behavior
-        if ('json' === $source && $type instanceof Type\ObjectType && is_a($type->getClassName(), \DateInterval::class, true)) {
+        // Transform date interval and timezone to string, like the Symfony normalizers
+        if ($type instanceof Type\ObjectType && (is_a($type->getClassName(), \DateInterval::class, true) || is_a($type->getClassName(), \DateTimeZone::class, true))) {
             return Type::string();
         }
 

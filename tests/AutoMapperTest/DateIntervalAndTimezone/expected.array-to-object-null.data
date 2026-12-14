@@ -1,0 +1,6 @@
+[
+  "interval" => "+ 0Y 0M 0D 0H 0M 0S"
+  "timezone" => "UTC"
+  "nullableInterval" => null
+  "nullableTimezone" => null
+]

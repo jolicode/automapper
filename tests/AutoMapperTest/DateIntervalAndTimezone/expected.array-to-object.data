@@ -1,0 +1,6 @@
+[
+  "interval" => "- 1Y 2M 3D 4H 5M 6S"
+  "timezone" => "Europe/Paris"
+  "nullableInterval" => "+ 0Y 0M 1D 0H 0M 0S"
+  "nullableTimezone" => "+02:00"
+]
