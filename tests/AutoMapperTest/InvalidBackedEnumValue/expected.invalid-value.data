@@ -1,0 +1,6 @@
+[
+  "class" => "AutoMapper\Exception\InvalidEnumValueException"
+  "value_error" => true
+  "type_error" => false
+  "message" => ""unknown" is not a valid backing value for enum AutoMapper\Tests\AutoMapperTest\InvalidBackedEnumValue\Status"
+]

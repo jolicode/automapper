@@ -6,12 +6,15 @@ namespace AutoMapper\Normalizer;
 
 use AutoMapper\AutoMapperInterface;
 use AutoMapper\Exception\CircularReferenceException;
+use AutoMapper\Exception\InvalidEnumTypeException;
+use AutoMapper\Exception\InvalidEnumValueException;
 use AutoMapper\Exception\MissingConstructorArgumentsException;
 use AutoMapper\MapperContext;
 use AutoMapper\Metadata\MetadataRegistry;
 use AutoMapper\ValueObjectTypes;
 use Symfony\Component\Serializer\Exception\CircularReferenceException as SymfonyCircularReferenceException;
 use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException as SymfonyMissingConstructorArgumentsException;
+use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
@@ -87,7 +90,34 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
             throw new SymfonyCircularReferenceException($e->getMessage(), $e->getCode(), $e);
         } catch (MissingConstructorArgumentsException $e) {
             throw new SymfonyMissingConstructorArgumentsException($e->getMessage(), $e->getCode(), $e, $e->missingArguments, $e->class);
+        } catch (InvalidEnumValueException|InvalidEnumTypeException $e) {
+            throw $this->createNotNormalizableEnumValueException($e);
         }
+    }
+
+    /**
+     * Same exceptions as the Symfony BackedEnumNormalizer.
+     */
+    private function createNotNormalizableEnumValueException(InvalidEnumValueException|InvalidEnumTypeException $e): NotNormalizableValueException
+    {
+        $data = $e->value;
+
+        if (!\is_int($data) && !\is_string($data)) {
+            return NotNormalizableValueException::createForUnexpectedDataType('The data is neither an integer nor a string, you should pass an integer or a string that can be parsed as an enumeration case of type ' . $e->enumClass . '.', $data, ['int', 'string'], null, true, 0, $e);
+        }
+
+        $backingType = (string) (new \ReflectionEnum($e->enumClass))->getBackingType();
+
+        if ($e instanceof InvalidEnumTypeException || get_debug_type($data) !== $backingType) {
+            return NotNormalizableValueException::createForUnexpectedDataType('The data must be of type ' . $backingType, $data, [$backingType], null, true, 0, $e);
+        }
+
+        $expectedValues = array_map(
+            static fn (\BackedEnum $case) => \sprintf('%s%s%1$s', \is_string($case->value) ? '"' : '', $case->value),
+            $e->enumClass::cases(),
+        );
+
+        return new NotNormalizableValueException('The data must be one of the following values: ' . implode(', ', $expectedValues), 0, $e, get_debug_type($data), null, null, true);
     }
 
     /**

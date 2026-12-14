@@ -25,6 +25,7 @@ use AutoMapper\Tests\Normalizer\Features\ObjectToPopulateTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipNullValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipUninitializedValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\TypeEnforcementTestTrait;
+use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -285,6 +286,44 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         );
 
         self::assertSame('2021-01-01 12:00:00 Europe/Paris', $object->dateTime->format('Y-m-d H:i:s e'));
+    }
+
+    public function testDenormalizeInvalidEnumValue(): void
+    {
+        try {
+            $this->normalizer->denormalize(['type' => 'house'], Fixtures\AddressWithEnum::class);
+            self::fail('A NotNormalizableValueException should have been thrown.');
+        } catch (NotNormalizableValueException $e) {
+            self::assertSame('The data must be one of the following values: "flat", "apartment"', $e->getMessage());
+            self::assertSame('string', $e->getCurrentType());
+            self::assertNull($e->getExpectedTypes());
+            self::assertTrue($e->canUseMessageForUser());
+            self::assertInstanceOf(\ValueError::class, $e->getPrevious());
+        }
+    }
+
+    public function testDenormalizeEnumValueOfInvalidType(): void
+    {
+        try {
+            $this->normalizer->denormalize(['type' => 1], Fixtures\AddressWithEnum::class);
+            self::fail('A NotNormalizableValueException should have been thrown.');
+        } catch (NotNormalizableValueException $e) {
+            self::assertSame('The data must be of type string', $e->getMessage());
+            self::assertSame('int', $e->getCurrentType());
+            self::assertSame(['string'], $e->getExpectedTypes());
+            self::assertTrue($e->canUseMessageForUser());
+        }
+
+        try {
+            $this->normalizer->denormalize(['type' => ['flat']], Fixtures\AddressWithEnum::class);
+            self::fail('A NotNormalizableValueException should have been thrown.');
+        } catch (NotNormalizableValueException $e) {
+            self::assertSame('The data is neither an integer nor a string, you should pass an integer or a string that can be parsed as an enumeration case of type ' . Fixtures\AddressType::class . '.', $e->getMessage());
+            self::assertSame('array', $e->getCurrentType());
+            self::assertSame(['int', 'string'], $e->getExpectedTypes());
+            self::assertTrue($e->canUseMessageForUser());
+            self::assertInstanceOf(\TypeError::class, $e->getPrevious());
+        }
     }
 
     protected function getNormalizerForAttributes(): NormalizerInterface

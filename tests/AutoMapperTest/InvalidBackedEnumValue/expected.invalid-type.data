@@ -1,0 +1,6 @@
+[
+  "class" => "AutoMapper\Exception\InvalidEnumTypeException"
+  "value_error" => false
+  "type_error" => true
+  "message" => "AutoMapper\Tests\AutoMapperTest\InvalidBackedEnumValue\Status::from(): Argument #1 ($value) must be of type string|int, array given"
+]
