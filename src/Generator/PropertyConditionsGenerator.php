@@ -650,7 +650,8 @@ final readonly class PropertyConditionsGenerator
 
             if ($reflectionMethod->isStatic()) {
                 return new Expr\StaticCall(
-                    new Name\FullyQualified($metadata->mapperMetadata->source),
+                    // An anonymous class cannot be referenced by name, call the static method on the source instance
+                    $metadata->mapperMetadata->sourceReflectionClass->isAnonymous() ? $metadata->variableRegistry->getSourceInput() : new Name\FullyQualified($metadata->mapperMetadata->source),
                     $propertyMetadata->if,
                     [
                         new Arg($value),

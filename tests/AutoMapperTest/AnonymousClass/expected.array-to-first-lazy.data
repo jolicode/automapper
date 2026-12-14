@@ -1,0 +1,4 @@
+[
+  "lazy" => true
+  "foo" => "lazy"
+]

@@ -1,0 +1,4 @@
+AutoMapper\Tests\AutoMapperTest\AnonymousClass\Base@anonymous {
+  +foo: "foo"
+  +name: "name"
+}

@@ -1,0 +1,3 @@
+class@anonymous {
+  +foo: "foo"
+}

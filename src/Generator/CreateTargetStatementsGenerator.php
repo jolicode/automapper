@@ -147,7 +147,7 @@ final readonly class CreateTargetStatementsGenerator
             'stmts' => [
                 new Stmt\Static_([
                     new StaticVar($reflectionClassVarName, new Expr\New_(new Name\FullyQualified(\ReflectionClass::class), [
-                        new Arg(new Expr\ClassConstFetch(new Name\FullyQualified($metadata->mapperMetadata->target), 'class')),
+                        new Arg(new Scalar\String_($metadata->mapperMetadata->target)),
                     ])),
                 ]),
                 new Stmt\Expression(new Expr\Assign($variableRegistry->getResult(), new Expr\MethodCall($reflectionClassVarName, 'newLazyGhost', [
@@ -576,6 +576,15 @@ final readonly class CreateTargetStatementsGenerator
 
         if ($metadata->mapperMetadata->targetReflectionClass?->isInstantiable() === false) {
             return null;
+        }
+
+        if ($metadata->mapperMetadata->targetReflectionClass?->isAnonymous()) {
+            /*
+             * An anonymous class cannot be referenced by name in code, instantiate it from its runtime name.
+             *
+             * $result = new ('class@anonymous...')();
+             */
+            return new Stmt\Expression(new Expr\Assign($metadata->variableRegistry->getResult(), new Expr\New_(new Scalar\String_($metadata->mapperMetadata->target))));
         }
 
         return new Stmt\Expression(new Expr\Assign($metadata->variableRegistry->getResult(), new Expr\New_(new Name\FullyQualified($metadata->mapperMetadata->target))));
