@@ -175,12 +175,12 @@ assert($target->name === 'Jane'); // true
 ### Date Time format
 
 When mapping a `DateTimeInterface` object to a string, AutoMapper will format the date, you can change the format by
-passing the `date_time_format` option.
+passing the `datetime_format` option (`MapperContext::DATETIME_FORMAT`).
 
 ```php
 $source = new User();
 $source->createdAt = new DateTime('2021-01-01');
-$target = $autoMapper->map($source, UserDTO::class, ['date_time_format' => 'Y-m-d']);
+$target = $autoMapper->map($source, UserDTO::class, ['datetime_format' => 'Y-m-d']);
 ```
 
 In this case the `createdAt` property will be mapped to the string `2021-01-01`.
