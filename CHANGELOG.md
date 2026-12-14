@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   starting with `@`, like the JSON-LD keywords, stay first)
 
 ### Fixed
+- Apply the `#[SerializedName]` and `#[SerializedPath]` attributes of a non-public property named like its accessor
+  (`$isActive` read by `isActive()`, `$hasAnswers` by `hasAnswers()`...) instead of using the accessor name (`active`)
 - Honour the `skip_uninitialized_values` option when a getter of the source reads an uninitialized typed
   property, instead of throwing an error
 - Stream `BcMath\Number` and `GMP` properties as numeric strings with the JSON streamer, map them from

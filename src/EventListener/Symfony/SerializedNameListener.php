@@ -7,6 +7,9 @@ namespace AutoMapper\EventListener\Symfony;
 use AutoMapper\Event\PropertyMetadataEvent;
 use AutoMapper\Exception\LogicException;
 use Symfony\Component\PropertyAccess\PropertyPath;
+use Symfony\Component\PropertyInfo\PropertyListExtractorInterface;
+use Symfony\Component\PropertyInfo\PropertyReadInfo;
+use Symfony\Component\PropertyInfo\PropertyReadInfoExtractorInterface;
 use Symfony\Component\Serializer\Mapping\AttributeMetadataInterface;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 
@@ -33,6 +36,7 @@ final readonly class SerializedNameListener
 {
     public function __construct(
         private ClassMetadataFactoryInterface $classMetadataFactory,
+        private (PropertyListExtractorInterface&PropertyReadInfoExtractorInterface)|null $propertyExtractor = null,
     ) {
     }
 
@@ -65,7 +69,22 @@ final readonly class SerializedNameListener
             return;
         }
 
-        $attributeMetadata = $this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata()[$property] ?? null;
+        $attributesMetadata = $this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata();
+        $attributeMetadata = $attributesMetadata[$property] ?? null;
+        $defaultName = null;
+
+        // a property named like its accessor (`$isActive` read by `isActive()`) is extracted with the accessor name
+        // (`active`), the serialized name or path of the property must still apply
+        if ('target' === $arraySide && null !== $accessorNamedProperty = $this->getAccessorNamedProperty($class, $property)) {
+            $accessorNamedPropertyMetadata = $attributesMetadata[$accessorNamedProperty] ?? null;
+
+            if (null !== $accessorNamedPropertyMetadata && ([] !== $this->getSerializedPaths($accessorNamedPropertyMetadata) || null !== $accessorNamedPropertyMetadata->getSerializedName() || [] !== $this->getSerializedNames($accessorNamedPropertyMetadata))) {
+                $property = $accessorNamedProperty;
+                $attributeMetadata = $accessorNamedPropertyMetadata;
+                // not handled by the name converter, which only knows the accessor name
+                $defaultName = $attributeMetadata->getSerializedName();
+            }
+        }
 
         if (null === $attributeMetadata) {
             return;
@@ -80,6 +99,8 @@ final readonly class SerializedNameListener
 
         if (isset($paths['*'])) {
             $event->{$arraySide}->property = $this->toPropertyName($paths['*']);
+        } elseif (null !== $defaultName) {
+            $event->{$arraySide}->property = $defaultName;
         }
 
         /**
@@ -141,6 +162,33 @@ final readonly class SerializedNameListener
 
         // the default name or path only applies when no variant does
         $event->excludedGroups = array_values(array_unique([...$event->excludedGroups ?? [], ...$previousGroups]));
+    }
+
+    /**
+     * The property read by the accessor of the given property, when it is named like this accessor and not mapped on
+     * its own.
+     *
+     * @param class-string $class
+     */
+    private function getAccessorNamedProperty(string $class, string $property): ?string
+    {
+        if (null === $this->propertyExtractor || property_exists($class, $property)) {
+            return null;
+        }
+
+        $readInfo = $this->propertyExtractor->getReadInfo($class, $property);
+
+        if (null === $readInfo || PropertyReadInfo::TYPE_METHOD !== $readInfo->getType()) {
+            return null;
+        }
+
+        $accessorNamedProperty = $readInfo->getName();
+
+        if (!property_exists($class, $accessorNamedProperty) || \in_array($accessorNamedProperty, $this->propertyExtractor->getProperties($class) ?? [], true)) {
+            return null;
+        }
+
+        return $accessorNamedProperty;
     }
 
     /**
