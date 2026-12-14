@@ -6,6 +6,7 @@ namespace AutoMapper\EventListener\Symfony;
 
 use AutoMapper\Event\PropertyMetadataEvent;
 use AutoMapper\Exception\LogicException;
+use AutoMapper\Metadata\MapperMetadata;
 use Symfony\Component\PropertyAccess\PropertyPath;
 use Symfony\Component\Serializer\Mapping\AttributeMetadataInterface;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
@@ -25,15 +26,26 @@ use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
  * Each of them is mapped as a variant of the property, with conditions on the context groups making only one of them
  * apply. A serialized name and a serialized path bound to the same group are rejected, as the Serializer does.
  *
+ * A serialized path shared by two properties, or equal to the name of another property, is rejected too, as the
+ * Serializer does, unless they are bound to different groups.
+ *
  * Serialized paths and names bound to groups are not applied when reading or writing JSON streams.
  *
  * @internal
  */
 final readonly class SerializedNameListener
 {
+    /**
+     * The keys of the array already mapped for each mapper, to detect the duplicate serialized paths.
+     *
+     * @var \WeakMap<MapperMetadata, array<string, array<string, array{name: string, path: ?string}>>>
+     */
+    private \WeakMap $mappedKeys;
+
     public function __construct(
         private ClassMetadataFactoryInterface $classMetadataFactory,
     ) {
+        $this->mappedKeys = new \WeakMap();
     }
 
     public function __invoke(PropertyMetadataEvent $event): void
@@ -66,16 +78,17 @@ final readonly class SerializedNameListener
         }
 
         $attributeMetadata = $this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata()[$property] ?? null;
-
-        if (null === $attributeMetadata) {
-            return;
-        }
-
-        $paths = $this->getSerializedPaths($attributeMetadata);
-        $names = $this->getSerializedNames($attributeMetadata);
+        $paths = null === $attributeMetadata ? [] : $this->getSerializedPaths($attributeMetadata);
+        $names = null === $attributeMetadata ? [] : $this->getSerializedNames($attributeMetadata);
 
         if ($conflictingGroups = array_intersect_key($names, $paths)) {
             throw new LogicException(\sprintf('Found SerializedName and SerializedPath attributes on property "%s" of class "%s" for the groups "%s".', $property, $class, implode('", "', array_keys($conflictingGroups))));
+        }
+
+        $this->checkDuplicateKeys($mapperMetadata, $class, $property, $event->{$arraySide}->property, $paths, $names);
+
+        if (null === $attributeMetadata) {
+            return;
         }
 
         if (isset($paths['*'])) {
@@ -141,6 +154,59 @@ final readonly class SerializedNameListener
 
         // the default name or path only applies when no variant does
         $event->excludedGroups = array_values(array_unique([...$event->excludedGroups ?? [], ...$previousGroups]));
+    }
+
+    /**
+     * Rejects a serialized path already used by another property, as a path or as a name, in the same groups: one of
+     * the values would silently overwrite the other one.
+     *
+     * The keys used when no group applies are compared together, and the keys bound to a group are compared with the
+     * keys bound to the same group.
+     *
+     * @param array<string, PropertyPath> $paths
+     * @param array<string, string>       $names
+     */
+    private function checkDuplicateKeys(MapperMetadata $mapperMetadata, string $class, string $property, string $defaultName, array $paths, array $names): void
+    {
+        /** @var array<string, array{name: string, path: ?string}> $keys */
+        $keys = [];
+        $keys['*'] = isset($paths['*'])
+            ? ['name' => $this->toPropertyName($paths['*']), 'path' => (string) $paths['*']]
+            : ['name' => $defaultName, 'path' => null];
+
+        foreach ($paths as $group => $path) {
+            if ('*' !== $group) {
+                $keys[(string) $group] = ['name' => $this->toPropertyName($path), 'path' => (string) $path];
+            }
+        }
+
+        // a serialized path not bound to any group always wins over the serialized names
+        if (!isset($paths['*'])) {
+            foreach ($names as $group => $name) {
+                if ('*' !== $group) {
+                    $keys[(string) $group] = ['name' => $name, 'path' => null];
+                }
+            }
+        }
+
+        $mappedKeys = $this->mappedKeys[$mapperMetadata] ?? [];
+        unset($mappedKeys[$property]);
+
+        foreach ($mappedKeys as $otherProperty => $otherKeys) {
+            foreach (array_intersect_key($keys, $otherKeys) as $group => $key) {
+                $otherKey = $otherKeys[$group];
+
+                // only the serialized paths are checked, as the Serializer does
+                if ($key['name'] !== $otherKey['name'] || (null === $key['path'] && null === $otherKey['path'])) {
+                    continue;
+                }
+
+                throw new LogicException(\sprintf('The properties "%s" and "%s" of class "%s" are mapped to the same serialized path "%s"%s.', $otherProperty, $property, $class, $key['path'] ?? $otherKey['path'], '*' === $group ? '' : \sprintf(' for the group "%s"', $group)));
+            }
+        }
+
+        $mappedKeys[$property] = $keys;
+        $this->mappedKeys[$mapperMetadata] = $mappedKeys;
     }
 
     /**

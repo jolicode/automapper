@@ -100,6 +100,9 @@ class User
 > When mapping from an array, a `null` value at the end of the path is handled as a missing value. A path element
 > containing a dot (`[first.name]`) is split into several nested keys.
 
+Two properties mapped to the same serialized path, or a serialized path equal to the name of another property, are
+rejected with a `LogicException` when the mapper is generated, unless they are bound to different groups.
+
 [More information on the SerializedPath attribute](https://symfony.com/doc/current/serializer.html)
 
 ### Serialized names and paths per group

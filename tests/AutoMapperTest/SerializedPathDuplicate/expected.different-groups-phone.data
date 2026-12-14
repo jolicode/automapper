@@ -1,0 +1,6 @@
+[
+  "email" => "jane@example.com"
+  "contact" => [
+    "value" => "0102030405"
+  ]
+]
