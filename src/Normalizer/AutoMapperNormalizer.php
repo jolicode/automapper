@@ -66,9 +66,9 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
     /**
      * @template T of object
      *
-     * @param array<string, mixed> $data
-     * @param class-string<T>      $type
-     * @param array<string, mixed> $context
+     * @param array<string, mixed>|null $data
+     * @param class-string<T>           $type
+     * @param array<string, mixed>      $context
      *
      * @return T|null
      */
@@ -82,7 +82,8 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
         }
 
         try {
-            return $this->autoMapper->map($data, $type, $autoMapperContext);
+            // like the Symfony ObjectNormalizer, null data is denormalized as an empty array
+            return $this->autoMapper->map($data ?? [], $type, $autoMapperContext);
         } catch (CircularReferenceException $e) {
             throw new SymfonyCircularReferenceException($e->getMessage(), $e->getCode(), $e);
         } catch (MissingConstructorArgumentsException $e) {

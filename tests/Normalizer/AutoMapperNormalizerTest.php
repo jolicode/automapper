@@ -17,6 +17,7 @@ use AutoMapper\Tests\Normalizer\Features\AttributesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\CallbacksTestTrait;
 use AutoMapper\Tests\Normalizer\Features\CircularReferenceDummy;
 use AutoMapper\Tests\Normalizer\Features\CircularReferenceTestTrait;
+use AutoMapper\Tests\Normalizer\Features\ConstructorArgumentsObject;
 use AutoMapper\Tests\Normalizer\Features\ConstructorArgumentsTestTrait;
 use AutoMapper\Tests\Normalizer\Features\GroupsTestTrait;
 use AutoMapper\Tests\Normalizer\Features\IgnoredAttributesTestTrait;
@@ -25,6 +26,7 @@ use AutoMapper\Tests\Normalizer\Features\ObjectToPopulateTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipNullValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipUninitializedValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\TypeEnforcementTestTrait;
+use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -100,6 +102,18 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         self::assertEquals($source['id'], $denormalized->getId());
         self::assertEquals($source['name'], $denormalized->name);
         self::assertEquals($source['age'], $denormalized->age);
+    }
+
+    public function testDenormalizeNull(): void
+    {
+        self::assertEquals(new Fixtures\Foo(), $this->normalizer->denormalize(null, Fixtures\Foo::class));
+    }
+
+    public function testDenormalizeNullWithMissingConstructorArguments(): void
+    {
+        $this->expectException(MissingConstructorArgumentsException::class);
+
+        $this->normalizer->denormalize(null, ConstructorArgumentsObject::class);
     }
 
     public function testSupportsNormalization(): void
