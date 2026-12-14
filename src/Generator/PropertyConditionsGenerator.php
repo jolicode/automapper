@@ -39,6 +39,7 @@ final readonly class PropertyConditionsGenerator
     public function __construct(
         private ExpressionLanguage $expressionLanguage,
         ?Parser $parser = null,
+        private bool $ungroupedContextIncludesAllProperties = false,
     ) {
         $this->parser = $parser ?? (new ParserFactory())->createForHostVersion();
     }
@@ -65,8 +66,9 @@ final readonly class PropertyConditionsGenerator
                 $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->groups, $defaultGroups); // Property groups
 
                 if ($propertyMetadata->groups === null) {
-                    $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->source->groups, $sourceDefaultGroups); // Source groups
-                    $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->target->groups, $targetDefaultGroups); // Target groups
+                    // Like the Symfony Serializer, a context without groups may map the properties with serializer groups
+                    $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->source->groups, $sourceDefaultGroups, $this->ungroupedContextIncludesAllProperties); // Source groups
+                    $conditions[] = $this->groupsCheck($metadata->variableRegistry, $propertyMetadata->target->groups, $targetDefaultGroups, $this->ungroupedContextIncludesAllProperties); // Target groups
                 }
 
                 // Ignored groups exclude the property whatever its groups come from, even the overridden ones
@@ -77,6 +79,7 @@ final readonly class PropertyConditionsGenerator
                 ])));
 
                 $conditions[] = $this->noGroupsCheck($metadata, $propertyMetadata, $defaultGroups);
+                $conditions[] = $this->ignoredDefaultGroupsCheck($metadata, $propertyMetadata, $defaultGroups);
             }
 
             $conditions[] = $this->maxDepthCheck($metadata, $propertyMetadata);
@@ -371,10 +374,16 @@ final readonly class PropertyConditionsGenerator
      * || (($context[MapperContext::ENABLE_DEFAULT_GROUPS] ?? false) && array_intersect($context[MapperContext::GROUPS] ?? [], ['Default', 'ClassName']))
      * ```
      *
+     * When the context without groups includes all the properties, it is also allowed when the context has no groups.
+     *
+     * ```php
+     * !($context[MapperContext::GROUPS] ?? []) || ...
+     * ```
+     *
      * @param string[]|null $groups
      * @param string[]      $defaultGroups
      */
-    private function groupsCheck(VariableRegistry $variableRegistry, ?array $groups = [], array $defaultGroups = []): ?Expr
+    private function groupsCheck(VariableRegistry $variableRegistry, ?array $groups = [], array $defaultGroups = [], bool $ungroupedContextIncludes = false): ?Expr
     {
         if (!$groups) {
             return null;
@@ -391,11 +400,21 @@ final readonly class PropertyConditionsGenerator
             self::contextGroupsIntersect($variableRegistry, $groups),
         );
 
-        if (!array_intersect($groups, $defaultGroups)) {
+        if (array_intersect($groups, $defaultGroups)) {
+            $condition = new Expr\BinaryOp\BooleanOr($condition, $this->defaultGroupsCheck($variableRegistry, $defaultGroups));
+        }
+
+        if (!$ungroupedContextIncludes) {
             return $condition;
         }
 
-        return new Expr\BinaryOp\BooleanOr($condition, $this->defaultGroupsCheck($variableRegistry, $defaultGroups));
+        return new Expr\BinaryOp\BooleanOr(
+            new Expr\BooleanNot(new Expr\BinaryOp\Coalesce(
+                new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::GROUPS)),
+                new Expr\Array_()
+            )),
+            $condition,
+        );
     }
 
     /**
@@ -513,6 +532,44 @@ final readonly class PropertyConditionsGenerator
             ),
             $this->defaultGroupsCheck($metadata->variableRegistry, $defaultGroups),
         );
+    }
+
+    /**
+     * With the `enable_default_groups` option, a property without groups is in the default groups, so ignoring one of
+     * them excludes it.
+     *
+     * ```php
+     * !(($context[MapperContext::ENABLE_DEFAULT_GROUPS] ?? false) && array_intersect($context[MapperContext::IGNORED_GROUPS] ?? [], ['Default', 'ClassName']))
+     * ```
+     *
+     * @param string[] $defaultGroups
+     */
+    private function ignoredDefaultGroupsCheck(GeneratorMetadata $metadata, PropertyMetadata $propertyMetadata, array $defaultGroups): ?Expr
+    {
+        if ($propertyMetadata->groups || $propertyMetadata->target->groups || $propertyMetadata->source->groups) {
+            return null;
+        }
+
+        $variableRegistry = $metadata->variableRegistry;
+        $items = [];
+
+        foreach ($defaultGroups as $group) {
+            $items[] = create_expr_array_item(new Scalar\String_($group));
+        }
+
+        return new Expr\BooleanNot(new Expr\BinaryOp\BooleanAnd(
+            new Expr\BinaryOp\Coalesce(
+                new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::ENABLE_DEFAULT_GROUPS)),
+                new Expr\ConstFetch(new Name('false'))
+            ),
+            new Expr\FuncCall(new Name('array_intersect'), [
+                new Arg(new Expr\BinaryOp\Coalesce(
+                    new Expr\ArrayDimFetch($variableRegistry->getContext(), new Scalar\String_(MapperContext::IGNORED_GROUPS)),
+                    new Expr\Array_()
+                )),
+                new Arg(new Expr\Array_($items)),
+            ]),
+        ));
     }
 
     /**

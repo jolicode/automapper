@@ -38,8 +38,9 @@ final readonly class MapMethodStatementsGenerator
         CachedReflectionStatementsGenerator $cachedReflectionStatementsGenerator,
         ExpressionLanguage $expressionLanguage,
         private bool $objectMapperNestedTransformReceivesSource = false,
+        bool $ungroupedContextIncludesAllProperties = false,
     ) {
-        $propertyConditionGenerator = new PropertyConditionsGenerator($expressionLanguage);
+        $propertyConditionGenerator = new PropertyConditionsGenerator($expressionLanguage, ungroupedContextIncludesAllProperties: $ungroupedContextIncludesAllProperties);
 
         $this->createObjectStatementsGenerator = new CreateTargetStatementsGenerator(
             $discriminatorStatementsGeneratorSource,

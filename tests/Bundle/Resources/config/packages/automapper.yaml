@@ -16,6 +16,7 @@ automapper:
   check_attributes: false
   discriminator_type_from_object: false
   union_tries_each_class: false
+  ungrouped_context_includes_all_properties: false
   mapping:
     paths:
       - '%kernel.project_dir%/App/Api/Entity'

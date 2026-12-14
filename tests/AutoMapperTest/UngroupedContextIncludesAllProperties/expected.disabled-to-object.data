@@ -1,0 +1,4 @@
+AutoMapper\Tests\AutoMapperTest\UngroupedContextIncludesAllProperties\BookInput {
+  +title: "title"
+  +isbn: null
+}

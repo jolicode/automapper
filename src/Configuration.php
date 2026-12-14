@@ -25,6 +25,12 @@ final readonly class Configuration
      */
     public ?bool $objectMapperNestedTransformReceivesSource;
 
+    /**
+     * Like the Symfony Serializer, map every property, including the ones with serializer groups, when the context has
+     * no groups or empty groups, instead of only the properties without groups.
+     */
+    public bool $ungroupedContextIncludesAllProperties;
+
     public function __construct(
         /**
          * Class prefix used to prefix the class name of the generated mappers.
@@ -93,6 +99,7 @@ final readonly class Configuration
          * Map the properties in their declaration order, instead of sorting them by name.
          */
         public bool $propertiesInDeclarationOrder = false,
+        ?bool $ungroupedContextIncludesAllProperties = null,
     ) {
         if (null === $discriminatorTypeFromObject) {
             trigger_deprecation('jolicode/automapper', '10.4', 'Not setting the "%s" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', 'discriminatorTypeFromObject');
@@ -114,5 +121,12 @@ final readonly class Configuration
         }
 
         $this->objectMapperNestedTransformReceivesSource = $objectMapperNestedTransformReceivesSource;
+
+        if (null === $ungroupedContextIncludesAllProperties) {
+            trigger_deprecation('jolicode/automapper', '10.4', 'Not setting the "%s" configuration option is deprecated, it defaults to false and will default to true in 11.0. Set it explicitly.', 'ungroupedContextIncludesAllProperties');
+            $ungroupedContextIncludesAllProperties = false;
+        }
+
+        $this->ungroupedContextIncludesAllProperties = $ungroupedContextIncludesAllProperties;
     }
 }
