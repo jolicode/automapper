@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AutoMapper\Transformer;
 
-use AutoMapper\Exception\InvalidArgumentException;
+use AutoMapper\Exception\InvalidValueException;
 use AutoMapper\Generator\UniqueVariableScope;
 use AutoMapper\Metadata\PropertyMetadata;
 use PhpParser\Node\Arg;
@@ -30,13 +30,13 @@ final readonly class StringToDateIntervalTransformer implements TransformerInter
     public static function createDateInterval(mixed $value): \DateInterval
     {
         if (!\is_string($value)) {
-            throw new InvalidArgumentException(\sprintf('Cannot create a "DateInterval" from a value of type "%s", an ISO 8601 duration string is expected.', get_debug_type($value)));
+            throw new InvalidValueException(\sprintf('Cannot create a "DateInterval" from a value of type "%s", an ISO 8601 duration string is expected.', get_debug_type($value)));
         }
 
         try {
             $interval = new \DateInterval(ltrim($value, '+-'));
         } catch (\DateMalformedIntervalStringException $e) {
-            throw new InvalidArgumentException(\sprintf('Cannot create a "DateInterval" from "%s": %s', $value, $e->getMessage()), 0, $e);
+            throw new InvalidValueException(\sprintf('Cannot create a "DateInterval" from "%s": %s', $value, $e->getMessage()), 0, $e);
         }
 
         $interval->invert = (int) str_starts_with($value, '-');

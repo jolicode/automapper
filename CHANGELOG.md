@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   starting with `@`, like the JSON-LD keywords, stay first)
 
 ### Fixed
+- Throw an `InvalidValueException` when a date string cannot be parsed with the expected format, instead of assigning
+  `false` to the property; the Symfony normalizer bridge converts it, like an invalid duration or number string, to a
+  `NotNormalizableValueException`
 - Honour the `skip_uninitialized_values` option when a getter of the source reads an uninitialized typed
   property, instead of throwing an error
 - Stream `BcMath\Number` and `GMP` properties as numeric strings with the JSON streamer, map them from
