@@ -81,7 +81,7 @@ final readonly class JsonMapMethodStatementsGenerator
      * `circular_reference_limit`.
      *
      * ```php
-     * $sourceHash = spl_object_hash($value) . 'json';
+     * $sourceHash = spl_object_id($value) . 'json';
      *
      * if (\AutoMapper\MapperContext::shouldHandleCircularReference($context, $sourceHash)) {
      *     throw new CircularReferenceException(...);
@@ -110,7 +110,7 @@ final readonly class JsonMapMethodStatementsGenerator
             new Stmt\Expression(new Expr\Assign(
                 $hashVar,
                 new Expr\BinaryOp\Concat(
-                    new Expr\FuncCall(new Name('spl_object_hash'), [new Arg($sourceVar)]),
+                    new Expr\FuncCall(new Name('spl_object_id'), [new Arg($sourceVar)]),
                     new Scalar\String_($metadata->mapperMetadata->target),
                 )
             )),
