@@ -41,7 +41,7 @@ use AutoMapper\Exception\InvalidArgumentException;
  *   "initialize_lazy_object"?: bool,
  *   "lazy_mapping"?: bool,
  *   "stream"?: bool,
- *   "object_mapper"?: \Symfony\Component\ObjectMapper\ObjectMapperInterface,
+ *   "object_mapper"?: object,
  *   "object_mapper_parent"?: array{object, object|null},
  * }
  */
