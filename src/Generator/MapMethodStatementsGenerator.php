@@ -304,7 +304,7 @@ final readonly class MapMethodStatementsGenerator
      * the following statements try to use the reference for the source if it's available.
      *
      * ```php
-     * $sourceHash = spl_object_hash($source) . $target;
+     * $sourceHash = spl_object_id($source) . $target;
      * if (MapperContext::shouldHandleCircularReference($context, $sourceHash)) {
      *     return MapperContext::handleCircularReference($context, $sourceHash, $source);
      * }
@@ -324,7 +324,7 @@ final readonly class MapMethodStatementsGenerator
             new Stmt\Expression(
                 new Expr\Assign(
                     $variableRegistry->getHash(),
-                    new Expr\BinaryOp\Concat(new Expr\FuncCall(new Name('spl_object_hash'), [
+                    new Expr\BinaryOp\Concat(new Expr\FuncCall(new Name('spl_object_id'), [
                         new Arg($variableRegistry->getSourceInput()),
                     ]),
                         new Scalar\String_($metadata->mapperMetadata->target)
