@@ -6,7 +6,9 @@ namespace AutoMapper\Tests\Loader;
 
 use AutoMapper\AutoMapper;
 use AutoMapper\Configuration;
+use AutoMapper\Generator\MapperGenerator;
 use AutoMapper\Loader\FileLoader;
+use AutoMapper\Metadata\MetadataFactory;
 use AutoMapper\Metadata\MetadataRegistry;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
@@ -34,6 +36,11 @@ class CorruptedRegistryDummy
 }
 
 class TemporaryFileDummy
+{
+    public string $foo = 'foo';
+}
+
+class AlreadyGeneratedDummy
 {
     public string $foo = 'foo';
 }
@@ -116,5 +123,32 @@ class FileLoaderTest extends TestCase
 
             self::assertStringEndsWith('.php', $file->getFilename(), 'Only fully written php files should be present in the cache directory.');
         }
+    }
+
+    public function testGeneratorIsOnlyBuiltToWriteAMapper(): void
+    {
+        $configuration = new Configuration(discriminatorTypeFromObject: false, unionTriesEachClass: false, objectMapperNestedTransformReceivesSource: false);
+
+        $autoMapper = AutoMapper::create($configuration, cacheDirectory: $this->directory);
+        self::assertSame(['foo' => 'foo'], $autoMapper->map(new AlreadyGeneratedDummy(), 'array'));
+        self::assertFalse($this->isUninitialized($autoMapper, 'generator', MapperGenerator::class), 'The generator writes the mapper.');
+        self::assertFalse($this->isUninitialized($autoMapper, 'metadataFactory', MetadataFactory::class), 'The metadata factory describes the mapper to write.');
+
+        // another instance, as the next request of an application: the mapper is already generated
+        $autoMapper = AutoMapper::create($configuration, cacheDirectory: $this->directory);
+        self::assertSame(['foo' => 'foo'], $autoMapper->map(new AlreadyGeneratedDummy(), 'array'));
+        self::assertTrue($this->isUninitialized($autoMapper, 'generator', MapperGenerator::class));
+        self::assertTrue($this->isUninitialized($autoMapper, 'metadataFactory', MetadataFactory::class));
+    }
+
+    /**
+     * @param class-string $class
+     */
+    private function isUninitialized(AutoMapper $autoMapper, string $property, string $class): bool
+    {
+        $loader = (new \ReflectionProperty(AutoMapper::class, 'classLoader'))->getValue($autoMapper);
+        self::assertInstanceOf(FileLoader::class, $loader);
+
+        return new \ReflectionClass($class)->isUninitializedLazyObject((new \ReflectionProperty(FileLoader::class, $property))->getValue($loader));
     }
 }

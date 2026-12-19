@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace AutoMapper\Tests\Bundle;
 
+use AutoMapper\AutoMapper;
 use AutoMapper\AutoMapperInterface;
+use AutoMapper\Generator\MapperGenerator;
 use AutoMapper\JsonStreamer\JsonStreamReader as AutoMapperJsonStreamReader;
 use AutoMapper\JsonStreamer\JsonStreamWriter as AutoMapperJsonStreamWriter;
+use AutoMapper\Loader\FileLoader;
 use AutoMapper\MapperContext;
 use AutoMapper\Metadata\MetadataFactory;
 use AutoMapper\Metadata\SourcePropertyMetadata;
@@ -116,6 +119,18 @@ class ServiceInstantiationTest extends WebTestCase
         self::assertIsArray($userArray);
         self::assertArrayHasKey('@id', $userArray);
         self::assertSame(1, $userArray['@id']);
+    }
+
+    public function testAutoMapperDoesNotBuildTheGenerator(): void
+    {
+        static::bootKernel();
+        $autoMapper = static::$kernel->getContainer()->get(AutoMapperInterface::class);
+
+        // the loader builds them only to write a mapper
+        $loader = (new \ReflectionProperty(AutoMapper::class, 'classLoader'))->getValue($autoMapper);
+        self::assertInstanceOf(FileLoader::class, $loader);
+        self::assertTrue(new \ReflectionClass(MapperGenerator::class)->isUninitializedLazyObject((new \ReflectionProperty(FileLoader::class, 'generator'))->getValue($loader)));
+        self::assertTrue(new \ReflectionClass(MetadataFactory::class)->isUninitializedLazyObject((new \ReflectionProperty(FileLoader::class, 'metadataFactory'))->getValue($loader)));
     }
 
     public function testDiscriminator(): void

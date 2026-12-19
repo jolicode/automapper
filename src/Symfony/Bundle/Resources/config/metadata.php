@@ -44,7 +44,9 @@ return static function (ContainerConfigurator $container) {
                 service('automapper.property_info.target_type_extractor'),
             ])
 
+        // Only needed to write a mapper: not built when the mappers are already generated
         ->set(MetadataFactory::class)
+            ->lazy()
             ->args([
                 service(Configuration::class),
                 service(SourceTargetMappingExtractor::class),
