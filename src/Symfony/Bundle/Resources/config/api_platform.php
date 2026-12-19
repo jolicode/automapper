@@ -18,6 +18,7 @@ return static function (ContainerConfigurator $container) {
                 service('api_platform.resource_class_resolver'),
                 service('api_platform.metadata.resource.metadata_collection_factory'),
                 service('api_platform.metadata.resource.name_collection_factory'),
+                service('api_platform.metadata.resource.view_resolver_factory')->nullOnInvalid(),
             ])
             ->tag('kernel.event_listener', ['event' => GenerateMapperEvent::class, 'priority' => 0])
 

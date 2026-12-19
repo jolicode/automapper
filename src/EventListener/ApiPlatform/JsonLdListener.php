@@ -8,8 +8,10 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\Exception\OperationNotFoundException;
 use ApiPlatform\Metadata\HttpOperation;
 use ApiPlatform\Metadata\Link;
+use ApiPlatform\Metadata\Operation;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use ApiPlatform\Metadata\Resource\Factory\ResourceNameCollectionFactoryInterface;
+use ApiPlatform\Metadata\Resource\Factory\ViewResolverFactoryInterface;
 use ApiPlatform\Metadata\ResourceClassResolverInterface;
 use AutoMapper\Attribute\Mapper;
 use AutoMapper\Event\GenerateMapperEvent;
@@ -28,13 +30,17 @@ use Symfony\Component\ObjectMapper\Attribute\Map;
 
 final class JsonLdListener
 {
-    /** @var array<string, list<string>>|null */
-    private ?array $outputResourceClasses = null;
+    /** @var array<string, list<array{string, Operation}>>|null */
+    private ?array $outputOperations = null;
 
+    /**
+     * @param ViewResolverFactoryInterface|null $viewResolverFactory API Platform 5.1 and above
+     */
     public function __construct(
         private readonly ResourceClassResolverInterface $resourceClassResolver,
         private readonly ResourceMetadataCollectionFactoryInterface $resourceMetadataCollectionFactory,
         private readonly ?ResourceNameCollectionFactoryInterface $resourceNameCollectionFactory = null,
+        private readonly ?object $viewResolverFactory = null,
     ) {
     }
 
@@ -43,10 +49,15 @@ final class JsonLdListener
         if ($event->mapperMetadata->target === 'array') {
             $source = $event->mapperMetadata->source;
 
-            if ($this->resourceClassResolver->isResourceClass($source)) {
+            // since API Platform 5.1, an output DTO is a resource: a blank node, or a view of the resource its
+            // operations resolve to with their item template
+            $viewOf = $this->getViewOf($source);
+
+            if (null === $viewOf && $this->resourceClassResolver->isResourceClass($source)) {
                 $this->addJsonLdProperties($event, $source, new PropertyTransformer(JsonLdIdTransformer::class));
-            } elseif (null !== $resourceClass = $this->getRepresentedResourceClass($source)) {
-                // the source is not a resource but an output DTO of a resource: it is written as this resource
+            } elseif (null !== $resourceClass = $viewOf ?? $this->getRepresentedResourceClass($source)) {
+                // the source is a view or, before API Platform 5.1, an output DTO of a resource: it is written as
+                // this resource
                 $uriVariables = $this->getUriVariables($resourceClass, $source);
 
                 $this->addJsonLdProperties(
@@ -114,7 +125,7 @@ final class JsonLdListener
             return null;
         }
 
-        $resourceClasses = $this->getOutputResourceClasses()[$class] ?? [];
+        $resourceClasses = array_values(array_unique(array_column($this->getOutputOperations()[$class] ?? [], 0)));
 
         if (!$resourceClasses) {
             $reflectionClass = new \ReflectionClass($class);
@@ -141,15 +152,42 @@ final class JsonLdListener
     }
 
     /**
-     * @return array<string, list<string>>
+     * The resource a view is a view of: the resource the item template of every operation returning the view
+     * resolves to. Null when one of them is not a view, as API Platform writes the output DTO of this operation as a
+     * blank node, or when they resolve to several resources.
      */
-    private function getOutputResourceClasses(): array
+    private function getViewOf(string $class): ?string
     {
-        if (null !== $this->outputResourceClasses) {
-            return $this->outputResourceClasses;
+        if (!$this->viewResolverFactory instanceof ViewResolverFactoryInterface) {
+            return null;
         }
 
-        $this->outputResourceClasses = [];
+        $viewResolver = $this->viewResolverFactory->create();
+        $resourceClasses = [];
+
+        foreach ($this->getOutputOperations()[$class] ?? [] as [, $operation]) {
+            if (null === $itemOperation = $viewResolver->getViewOf($operation)) {
+                return null;
+            }
+
+            $resourceClasses[] = $itemOperation->getClass();
+        }
+
+        $resourceClasses = array_values(array_unique(array_filter($resourceClasses)));
+
+        return 1 === \count($resourceClasses) ? $resourceClasses[0] : null;
+    }
+
+    /**
+     * @return array<string, list<array{string, Operation}>> output class => resource class and operation returning it
+     */
+    private function getOutputOperations(): array
+    {
+        if (null !== $this->outputOperations) {
+            return $this->outputOperations;
+        }
+
+        $this->outputOperations = [];
 
         foreach ($this->resourceNameCollectionFactory?->create() ?? [] as $resourceClass) {
             foreach ($this->resourceMetadataCollectionFactory->create($resourceClass) as $resource) {
@@ -157,14 +195,14 @@ final class JsonLdListener
                     $output = $operation->getOutput();
                     $outputClass = \is_array($output) ? $output['class'] ?? null : null;
 
-                    if (\is_string($outputClass) && $outputClass !== $resourceClass && !\in_array($resourceClass, $this->outputResourceClasses[$outputClass] ?? [], true)) {
-                        $this->outputResourceClasses[$outputClass][] = $resourceClass;
+                    if (\is_string($outputClass) && $outputClass !== $resourceClass) {
+                        $this->outputOperations[$outputClass][] = [$resourceClass, $operation];
                     }
                 }
             }
         }
 
-        return $this->outputResourceClasses;
+        return $this->outputOperations;
     }
 
     /**

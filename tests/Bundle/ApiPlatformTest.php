@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AutoMapper\Tests\Bundle;
 
+use ApiPlatform\Metadata\Resource\Factory\ViewResolverFactoryInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -180,10 +181,18 @@ class ApiPlatformTest extends BaseApiTestCase
         $response = static::createClient()->request('GET', '/movies/1', ['headers' => ['Accept' => 'application/ld+json']]);
 
         $this->assertResponseIsSuccessful();
-        $this->assertEquals([
-            '@context' => '/contexts/Movie',
-            '@id' => '/movies/1',
-            '@type' => 'https://schema.org/Movie',
+        $movie = $response->toArray();
+
+        if (self::outputDtosAreResources()) {
+            // an output DTO which is not a view is a blank node
+            $this->assertMatchesRegularExpression('{^/\.well-known/genid/}', $movie['@id']);
+            unset($movie['@id']);
+            $expected = ['@context' => '/contexts/MovieOutput', '@type' => 'MovieOutput'];
+        } else {
+            $expected = ['@context' => '/contexts/Movie', '@id' => '/movies/1', '@type' => 'https://schema.org/Movie'];
+        }
+
+        $this->assertEquals($expected + [
             'reference' => 1,
             'title' => 'Cléo from 5 to 7',
             'director' => [
@@ -192,7 +201,7 @@ class ApiPlatformTest extends BaseApiTestCase
                 'id' => 7,
                 'name' => 'Agnès Varda',
             ],
-        ], $response->toArray());
+        ], $movie);
     }
 
     public function testGetOutputDtoCollectionInJsonLd(): void
@@ -206,9 +215,17 @@ class ApiPlatformTest extends BaseApiTestCase
             '@type' => 'Collection',
             'totalItems' => 1,
         ]);
-        $this->assertEquals([
-            '@id' => '/movies/1',
-            '@type' => 'https://schema.org/Movie',
+        $movie = $response->toArray()['member'][0];
+
+        if (self::outputDtosAreResources()) {
+            $this->assertMatchesRegularExpression('{^/\.well-known/genid/}', $movie['@id']);
+            unset($movie['@id']);
+            $expected = ['@type' => 'MovieOutput'];
+        } else {
+            $expected = ['@id' => '/movies/1', '@type' => 'https://schema.org/Movie'];
+        }
+
+        $this->assertEquals($expected + [
             'reference' => 1,
             'title' => 'Cléo from 5 to 7',
             'director' => [
@@ -217,6 +234,37 @@ class ApiPlatformTest extends BaseApiTestCase
                 'id' => 7,
                 'name' => 'Agnès Varda',
             ],
+        ], $movie);
+    }
+
+    public function testGetViewItemInJsonLd(): void
+    {
+        if (!self::outputDtosAreResources()) {
+            self::markTestSkipped('Item operations have a canonical template since API Platform 5.1.');
+        }
+
+        $response = static::createClient()->request('GET', '/shows/3/card', ['headers' => ['Accept' => 'application/ld+json']]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertEquals([
+            '@context' => '/contexts/Show',
+            '@id' => '/shows/3',
+            '@type' => 'https://schema.org/TVSeries',
+            'id' => 3,
+            'title' => 'Twin Peaks',
+        ], $response->toArray());
+    }
+
+    public function testGetViewCollectionInJsonLd(): void
+    {
+        $response = static::createClient()->request('GET', '/show-cards', ['headers' => ['Accept' => 'application/ld+json']]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertEquals([
+            '@id' => '/shows/3',
+            '@type' => 'https://schema.org/TVSeries',
+            'id' => 3,
+            'title' => 'Twin Peaks',
         ], $response->toArray()['member'][0]);
     }
 
@@ -249,5 +297,13 @@ class ApiPlatformTest extends BaseApiTestCase
     {
         parent::tearDown();
         restore_exception_handler();
+    }
+
+    /**
+     * Since API Platform 5.1, the input and output DTOs are resources.
+     */
+    private static function outputDtosAreResources(): bool
+    {
+        return interface_exists(ViewResolverFactoryInterface::class);
     }
 }

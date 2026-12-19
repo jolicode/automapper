@@ -1,0 +1,5 @@
+# Only loaded on API Platform >= 5.1: item operations have a canonical template since then
+api_platform:
+  mapping:
+    paths:
+      - '%kernel.project_dir%/App/Api/View'

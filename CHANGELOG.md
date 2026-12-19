@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Fixed
+- Write the output DTOs in JSON-LD as API Platform 5.1 does: a blank node, or the resource it is a view of when the item
+  template of its operations resolves to the item operation of this resource
 - Use `spl_object_id()` instead of `spl_object_hash()`, deprecated in PHP 8.6, to detect circular references in the
   generated mappers
 

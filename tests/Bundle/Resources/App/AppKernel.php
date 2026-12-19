@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AutoMapper\Tests\Bundle\Resources\App;
 
+use ApiPlatform\Metadata\Resource\Factory\ViewResolverFactoryInterface;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Kernel;
@@ -27,6 +28,10 @@ class AppKernel extends Kernel
 
         if (class_exists(DiscriminatorMapType::class)) {
             $this->getContainerLoader($containerBuilder)->load(__DIR__ . '/../config/discriminator-map-type.yaml');
+        }
+
+        if (interface_exists(ViewResolverFactoryInterface::class)) {
+            $this->getContainerLoader($containerBuilder)->load(__DIR__ . '/../config/api-platform-views.yaml');
         }
 
         if ($this->additionalConfigFile) {
