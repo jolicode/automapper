@@ -23,14 +23,21 @@ final readonly class JsonLdIdTransformer implements PropertyTransformerInterface
     }
 
     /**
-     * @param array{class-string, array<string, array<string, string>>}|null $computed the resource class and its URI
-     *                                                                                 variables read from the source,
-     *                                                                                 when the source is an output DTO
+     * The computed value is the resource class and its URI variables read from the source, when the source is written
+     * as this resource, or those of each view by item template.
+     *
+     * @param array{class-string, array<string, array<string, string>>}|array{views: array<string, array{class-string, array<string, array<string, string>>}>}|null $computed
      */
     public function transform(mixed $value, object|array $source, array $context, mixed $computed = null): mixed
     {
         if (\is_array($source)) {
             return null;
+        }
+
+        if (\is_array($computed) && isset($computed['views'])) {
+            $itemUriTemplate = $context['item_uri_template'] ?? null;
+            // a view of the resource of the item template being written, or else a blank node
+            $computed = \is_string($itemUriTemplate) ? $computed['views'][$itemUriTemplate] ?? null : null;
         }
 
         if (!\is_array($computed)) {

@@ -255,6 +255,27 @@ class ApiPlatformTest extends BaseApiTestCase
         ], $response->toArray());
     }
 
+    public function testGetOutputDtoWhichIsAViewInAnotherOperationInJsonLd(): void
+    {
+        if (!self::outputDtosAreResources()) {
+            self::markTestSkipped('Item operations have a canonical template since API Platform 5.1.');
+        }
+
+        $response = static::createClient()->request('GET', '/shows/3/summary', ['headers' => ['Accept' => 'application/ld+json']]);
+
+        $this->assertResponseIsSuccessful();
+        $card = $response->toArray();
+        $this->assertMatchesRegularExpression('{^/\.well-known/genid/}', $card['@id']);
+        unset($card['@id']);
+
+        $this->assertEquals([
+            '@context' => '/contexts/ShowCard',
+            '@type' => 'ShowCard',
+            'id' => 3,
+            'title' => 'Twin Peaks',
+        ], $card);
+    }
+
     public function testGetViewCollectionInJsonLd(): void
     {
         $response = static::createClient()->request('GET', '/show-cards', ['headers' => ['Accept' => 'application/ld+json']]);

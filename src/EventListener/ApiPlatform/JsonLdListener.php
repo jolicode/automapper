@@ -22,6 +22,7 @@ use AutoMapper\Metadata\Provider;
 use AutoMapper\Provider\ApiPlatform\IriProvider;
 use AutoMapper\Transformer\ApiPlatform\JsonLdContextTransformer;
 use AutoMapper\Transformer\ApiPlatform\JsonLdIdTransformer;
+use AutoMapper\Transformer\ApiPlatform\JsonLdTypeTransformer;
 use AutoMapper\Transformer\FixedValueTransformer;
 use AutoMapper\Transformer\PropertyTransformer\PropertyTransformer;
 use PhpParser\BuilderHelpers;
@@ -49,16 +50,15 @@ final class JsonLdListener
         if ($event->mapperMetadata->target === 'array') {
             $source = $event->mapperMetadata->source;
 
-            // since API Platform 5.1, an output DTO is a resource: a blank node, or a view of the resource its
-            // operations resolve to with their item template
-            $viewOf = $this->getViewOf($source);
-
-            if (null === $viewOf && $this->resourceClassResolver->isResourceClass($source)) {
+            if ([] !== $views = $this->getViews($source)) {
+                // since API Platform 5.1, an output DTO is a resource: a view of the resource its item template
+                // resolves to, or else a blank node. The item template is the one of the operation being written.
+                $this->addJsonLdViewProperties($event, $source, $views);
+            } elseif ($this->resourceClassResolver->isResourceClass($source)) {
                 $this->addJsonLdProperties($event, $source, new PropertyTransformer(JsonLdIdTransformer::class));
-            } elseif (null !== $resourceClass = $viewOf ?? $this->getRepresentedResourceClass($source)) {
-                // the source is a view or, before API Platform 5.1, an output DTO of a resource: it is written as
-                // this resource
-                $uriVariables = $this->getUriVariables($resourceClass, $source);
+            } elseif (null !== $resourceClass = $this->getRepresentedResourceClass($source)) {
+                // before API Platform 5.1, an output DTO of a resource is written as this resource
+                $uriVariables = $this->getUriVariables($this->getItemOperation($resourceClass), $source);
 
                 $this->addJsonLdProperties(
                     $event,
@@ -86,15 +86,7 @@ final class JsonLdListener
             );
         }
 
-        $operation = $this->resourceMetadataCollectionFactory->create($resourceClass)->getOperation();
-
-        $types = $operation instanceof HttpOperation ? $operation->getTypes() : null;
-
-        if (null === $types) {
-            $types = [$operation->getShortName()];
-        }
-
-        $fixedTypes = 1 === \count($types) ? $types[0] : $types;
+        $fixedTypes = $this->getTypes($this->resourceMetadataCollectionFactory->create($resourceClass)->getOperation());
 
         $event->properties['@type'] = new PropertyMetadataEvent(
             mapperMetadata: $event->mapperMetadata,
@@ -113,6 +105,69 @@ final class JsonLdListener
             if: "(context['normalizer_format'] ?? false) === 'jsonld' and (context['jsonld_has_context'] ?? false) === false and (context['depth'] ?? 0) <= 1",
             disableGroupsCheck: true,
         );
+    }
+
+    /**
+     * @param array<string, array{class-string, array<string, array<string, string>>, HttpOperation}> $views
+     */
+    private function addJsonLdViewProperties(GenerateMapperEvent $event, string $outputClass, array $views): void
+    {
+        $ids = $types = $contexts = [];
+
+        foreach ($views as $itemUriTemplate => [$resourceClass, $uriVariables, $itemOperation]) {
+            $ids[$itemUriTemplate] = [$resourceClass, $uriVariables];
+            $types[$itemUriTemplate] = $this->getTypes($itemOperation);
+            $contexts[$itemUriTemplate] = $resourceClass;
+        }
+
+        $event->properties['@id'] = new PropertyMetadataEvent(
+            mapperMetadata: $event->mapperMetadata,
+            source: new SourcePropertyMetadata('@id'),
+            target: new TargetPropertyMetadata('@id'),
+            transformer: new PropertyTransformer(JsonLdIdTransformer::class, computedValueExpr: BuilderHelpers::normalizeValue(['views' => $ids])),
+            if: "(context['normalizer_format'] ?? false) === 'jsonld'",
+            disableGroupsCheck: true,
+        );
+
+        $event->properties['@type'] = new PropertyMetadataEvent(
+            mapperMetadata: $event->mapperMetadata,
+            source: new SourcePropertyMetadata('@type'),
+            target: new TargetPropertyMetadata('@type'),
+            transformer: new PropertyTransformer(JsonLdTypeTransformer::class, computedValueExpr: BuilderHelpers::normalizeValue([
+                'default' => $this->getTypes($this->resourceMetadataCollectionFactory->create($outputClass)->getOperation()),
+                'views' => $types,
+            ])),
+            if: "(context['normalizer_format'] ?? false) === 'jsonld'",
+            disableGroupsCheck: true,
+        );
+
+        $event->properties['@context'] = new PropertyMetadataEvent(
+            mapperMetadata: $event->mapperMetadata,
+            source: new SourcePropertyMetadata('@context'),
+            target: new TargetPropertyMetadata('@context'),
+            transformer: new PropertyTransformer(JsonLdContextTransformer::class, computedValueExpr: BuilderHelpers::normalizeValue([
+                'default' => $outputClass,
+                'views' => $contexts,
+            ])),
+            if: "(context['normalizer_format'] ?? false) === 'jsonld' and (context['jsonld_has_context'] ?? false) === false and (context['depth'] ?? 0) <= 1",
+            disableGroupsCheck: true,
+        );
+    }
+
+    /**
+     * @return string|list<string>
+     */
+    private function getTypes(Operation $operation): string|array
+    {
+        $types = $operation instanceof HttpOperation ? $operation->getTypes() : null;
+
+        if (null === $types) {
+            $types = [$operation->getShortName()];
+        }
+
+        $types = array_values(array_filter($types, \is_string(...)));
+
+        return 1 === \count($types) ? $types[0] : $types;
     }
 
     /**
@@ -152,30 +207,34 @@ final class JsonLdListener
     }
 
     /**
-     * The resource a view is a view of: the resource the item template of every operation returning the view
-     * resolves to. Null when one of them is not a view, as API Platform writes the output DTO of this operation as a
-     * blank node, or when they resolve to several resources.
+     * The views of the item operations of resources a class is, by item template: the resource, the properties of
+     * the class holding its URI variables and its item operation. A view whose URI variables cannot be found is left
+     * out, the class is then a blank node in its operations.
+     *
+     * @return array<string, array{class-string, array<string, array<string, string>>, HttpOperation}>
      */
-    private function getViewOf(string $class): ?string
+    private function getViews(string $class): array
     {
-        if (!$this->viewResolverFactory instanceof ViewResolverFactoryInterface) {
-            return null;
+        if (!$this->viewResolverFactory instanceof ViewResolverFactoryInterface || !$this->resourceClassResolver->isResourceClass($class)) {
+            return [];
         }
 
         $viewResolver = $this->viewResolverFactory->create();
-        $resourceClasses = [];
+        $views = [];
 
         foreach ($this->getOutputOperations()[$class] ?? [] as [, $operation]) {
-            if (null === $itemOperation = $viewResolver->getViewOf($operation)) {
-                return null;
+            $itemOperation = $viewResolver->getViewOf($operation);
+            $itemUriTemplate = $viewResolver->getItemUriTemplate($operation);
+            $resourceClass = $itemOperation?->getClass();
+
+            if (null === $itemUriTemplate || null === $resourceClass || null === $uriVariables = $this->getUriVariables($itemOperation, $class)) {
+                continue;
             }
 
-            $resourceClasses[] = $itemOperation->getClass();
+            $views[$itemUriTemplate] = [$resourceClass, $uriVariables, $itemOperation];
         }
 
-        $resourceClasses = array_values(array_unique(array_filter($resourceClasses)));
-
-        return 1 === \count($resourceClasses) ? $resourceClasses[0] : null;
+        return $views;
     }
 
     /**
@@ -205,23 +264,26 @@ final class JsonLdListener
         return $this->outputOperations;
     }
 
+    private function getItemOperation(string $resourceClass): ?Operation
+    {
+        try {
+            return $this->resourceMetadataCollectionFactory->create($resourceClass)->getOperation(null, false, true);
+        } catch (OperationNotFoundException) {
+            return null;
+        }
+    }
+
     /**
-     * The properties of the output class holding the URI variables of the item operation of the resource, null when
-     * some cannot be found.
+     * The properties of the output class holding the URI variables of an item operation, null when some cannot be
+     * found.
      *
      * The identifiers of the output class are its properties marked with `#[ApiProperty(identifier: true)]`, or else
      * the properties named as the identifiers of the resource.
      *
      * @return array<string, array<string, string>>|null URI variable name => resource identifier => output property
      */
-    private function getUriVariables(string $resourceClass, string $outputClass): ?array
+    private function getUriVariables(?Operation $operation, string $outputClass): ?array
     {
-        try {
-            $operation = $this->resourceMetadataCollectionFactory->create($resourceClass)->getOperation(null, false, true);
-        } catch (OperationNotFoundException) {
-            return null;
-        }
-
         if (!$operation instanceof HttpOperation || !class_exists($outputClass)) {
             return null;
         }

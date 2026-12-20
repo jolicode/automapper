@@ -10,6 +10,7 @@ use AutoMapper\Provider\ApiPlatform\IriProvider;
 use AutoMapper\Transformer\ApiPlatform\JsonLdContextTransformer;
 use AutoMapper\Transformer\ApiPlatform\JsonLdIdTransformer;
 use AutoMapper\Transformer\ApiPlatform\JsonLdObjectToIdTransformerFactory;
+use AutoMapper\Transformer\ApiPlatform\JsonLdTypeTransformer;
 
 return static function (ContainerConfigurator $container) {
     $container->services()
@@ -34,6 +35,9 @@ return static function (ContainerConfigurator $container) {
                 service('api_platform.jsonld.context_builder'),
                 service('api_platform.resource_class_resolver'),
             ])
+            ->tag('automapper.mapper_service', ['priority' => 0])
+
+        ->set(JsonLdTypeTransformer::class)
             ->tag('automapper.mapper_service', ['priority' => 0])
 
         ->set(IriProvider::class)

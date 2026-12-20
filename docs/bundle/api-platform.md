@@ -45,7 +45,7 @@ Since API Platform 5.1, the `output` classes of the operations are resources the
 Platform writes them:
 
 * an output class is a blank node, with its own `@id` (`/.well-known/genid/...`), `@type` and `@context`;
-* unless the operations returning it are views: their item template (`itemUriTemplate` on a collection operation,
+* unless the operation returning it is a view: its item template (`itemUriTemplate` on a collection operation,
   `canonicalUriTemplate` on an item operation) resolves to the item operation of a resource. The output class is
   then written as this resource, as described above.
 
@@ -60,5 +60,5 @@ class Book
 }
 ```
 
-A mapper is generated for a class, not for an operation: an output class which is a view in some operations and not in
-others is written as a blank node.
+The same output class can be a view in some operations and a blank node in others: it is written as the operation
+being written requires.
