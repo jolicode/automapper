@@ -202,7 +202,9 @@ class AutoMapper implements AutoMapperInterface, AutoMapperRegistryInterface
         $metadataRegistry = new MetadataRegistry($configuration);
         $classDiscriminatorResolver = new ClassDiscriminatorResolver();
 
-        $metadataFactory = MetadataFactory::create(
+        // The loader needs the metadata factory and the generator only to write a mapper: they are not built
+        // (with their PHP parsers and transformer factories) when the mappers are already generated
+        $metadataFactory = new \ReflectionClass(MetadataFactory::class)->newLazyProxy(static fn (): MetadataFactory => MetadataFactory::create(
             $configuration,
             $serviceLocator,
             $propertyTransformersSupportList,
@@ -213,13 +215,15 @@ class AutoMapper implements AutoMapperInterface, AutoMapperRegistryInterface
             $expressionLanguage,
             $eventDispatcher,
             $objectManager,
-        );
+        ));
 
-        $mapperGenerator = new MapperGenerator(
-            $classDiscriminatorResolver,
-            $configuration,
-            $expressionLanguage,
-        );
+        $mapperGenerator = new \ReflectionClass(MapperGenerator::class)->newLazyGhost(static function (MapperGenerator $mapperGenerator) use ($classDiscriminatorResolver, $configuration, $expressionLanguage): void {
+            $mapperGenerator->__construct(
+                $classDiscriminatorResolver,
+                $configuration,
+                $expressionLanguage,
+            );
+        });
 
         $lockFactory = new LockFactory(new FlockStore());
 

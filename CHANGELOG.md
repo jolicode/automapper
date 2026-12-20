@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+- Build the mapper generator and the metadata factory only when a mapper is written: an application whose mappers
+  are already generated no longer builds them, with their PHP parsers and transformer factories, on each request
+
 ### Fixed
 - Write the output DTOs in JSON-LD as API Platform 5.1 does: a blank node, or the resource it is a view of when the item
   template of the operation being written resolves to the item operation of this resource
