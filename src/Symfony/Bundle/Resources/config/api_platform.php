@@ -10,6 +10,7 @@ use AutoMapper\Provider\ApiPlatform\IriProvider;
 use AutoMapper\Transformer\ApiPlatform\JsonLdContextTransformer;
 use AutoMapper\Transformer\ApiPlatform\JsonLdIdTransformer;
 use AutoMapper\Transformer\ApiPlatform\JsonLdObjectToIdTransformerFactory;
+use AutoMapper\Transformer\ApiPlatform\JsonLdTypeTransformer;
 
 return static function (ContainerConfigurator $container) {
     $container->services()
@@ -18,6 +19,7 @@ return static function (ContainerConfigurator $container) {
                 service('api_platform.resource_class_resolver'),
                 service('api_platform.metadata.resource.metadata_collection_factory'),
                 service('api_platform.metadata.resource.name_collection_factory'),
+                service('api_platform.metadata.resource.view_resolver_factory')->nullOnInvalid(),
             ])
             ->tag('kernel.event_listener', ['event' => GenerateMapperEvent::class, 'priority' => 0])
 
@@ -33,6 +35,9 @@ return static function (ContainerConfigurator $container) {
                 service('api_platform.jsonld.context_builder'),
                 service('api_platform.resource_class_resolver'),
             ])
+            ->tag('automapper.mapper_service', ['priority' => 0])
+
+        ->set(JsonLdTypeTransformer::class)
             ->tag('automapper.mapper_service', ['priority' => 0])
 
         ->set(IriProvider::class)

@@ -40,3 +40,25 @@ class BookOutput
 ```
 
 The DTO does not need to be a resource.
+
+Since API Platform 5.1, the `output` classes of the operations are resources themselves, and they are written as API
+Platform writes them:
+
+* an output class is a blank node, with its own `@id` (`/.well-known/genid/...`), `@type` and `@context`;
+* unless the operation returning it is a view: its item template (`itemUriTemplate` on a collection operation,
+  `canonicalUriTemplate` on an item operation) resolves to the item operation of a resource. The output class is
+  then written as this resource, as described above.
+
+```php
+#[ApiResource(operations: [
+    new Get(uriTemplate: '/books/{id}'),
+    new GetCollection(uriTemplate: '/book-cards', output: BookCard::class, itemUriTemplate: '/books/{id}'),
+])]
+class Book
+{
+    public ?int $id = null;
+}
+```
+
+The same output class can be a view in some operations and a blank node in others: it is written as the operation
+being written requires.

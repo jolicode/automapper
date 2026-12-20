@@ -17,10 +17,21 @@ final readonly class JsonLdContextTransformer implements PropertyTransformerInte
     ) {
     }
 
+    /**
+     * The computed value is the resource class, or the class and the resource of each view by item template.
+     *
+     * @param string|array{default: string, views: array<string, string>}|null $computed
+     */
     public function transform(mixed $value, object|array $source, array $context, mixed $computed = null): mixed
     {
         if (!\is_object($source)) {
             return null;
+        }
+
+        if (\is_array($computed)) {
+            // the resource of the view being written, by its item template, or else the default one
+            $itemUriTemplate = $context['item_uri_template'] ?? null;
+            $computed = (\is_string($itemUriTemplate) ? $computed['views'][$itemUriTemplate] ?? null : null) ?? $computed['default'] ?? null;
         }
 
         // a computed resource class takes precedence, otherwise resolve it only when the source is a resource
