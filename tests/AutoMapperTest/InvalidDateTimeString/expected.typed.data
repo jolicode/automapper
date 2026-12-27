@@ -1,0 +1,8 @@
+AutoMapper\Exception\InvalidValueException {
+  +class: "AutoMapper\Exception\InvalidValueException"
+  +message: """
+    Parsing datetime string "not a date" using format "Y-m-d\TH:i:sP" resulted in 3 errors: \n
+    at position 0: A four digit year could not be found\n
+    at position 10: Not enough data available to satisfy format
+    """
+}

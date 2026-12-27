@@ -6,6 +6,7 @@ namespace AutoMapper\Tests\Normalizer;
 
 use AutoMapper\AutoMapperInterface;
 use AutoMapper\AutoMapperRegistryInterface;
+use AutoMapper\Exception\InvalidValueException;
 use AutoMapper\MapperContext;
 use AutoMapper\MapperInterface;
 use AutoMapper\Normalizer\AutoMapperNormalizer;
@@ -25,6 +26,7 @@ use AutoMapper\Tests\Normalizer\Features\ObjectToPopulateTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipNullValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\SkipUninitializedValuesTestTrait;
 use AutoMapper\Tests\Normalizer\Features\TypeEnforcementTestTrait;
+use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -285,6 +287,27 @@ class AutoMapperNormalizerTest extends AutoMapperTestCase
         );
 
         self::assertSame('2021-01-01 12:00:00 Europe/Paris', $object->dateTime->format('Y-m-d H:i:s e'));
+    }
+
+    /**
+     * Overrides the TypeEnforcementTestTrait test: a date string which cannot be parsed now throws a
+     * NotNormalizableValueException (an \UnexpectedValueException, like Symfony) instead of a \TypeError.
+     */
+    public function testRejectInvalidType(): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+        $this->getDenormalizerForTypeEnforcement()->denormalize(['date' => 'foo'], Features\ObjectOuter::class);
+    }
+
+    public function testItThrowsANotNormalizableValueExceptionForAnInvalidDateTimeString(): void
+    {
+        try {
+            $this->normalizer->denormalize(['dateTime' => '2023-01-24'], ObjectWithDateTime::class, 'json', [DateTimeNormalizer::FORMAT_KEY => 'd/m/Y']);
+            self::fail('An exception should have been thrown.');
+        } catch (NotNormalizableValueException $e) {
+            self::assertStringStartsWith('Parsing datetime string "2023-01-24" using format "d/m/Y" resulted in 4 errors: ', $e->getMessage());
+            self::assertInstanceOf(InvalidValueException::class, $e->getPrevious());
+        }
     }
 
     protected function getNormalizerForAttributes(): NormalizerInterface

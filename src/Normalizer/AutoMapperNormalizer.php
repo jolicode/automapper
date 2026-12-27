@@ -6,12 +6,14 @@ namespace AutoMapper\Normalizer;
 
 use AutoMapper\AutoMapperInterface;
 use AutoMapper\Exception\CircularReferenceException;
+use AutoMapper\Exception\InvalidValueException;
 use AutoMapper\Exception\MissingConstructorArgumentsException;
 use AutoMapper\MapperContext;
 use AutoMapper\Metadata\MetadataRegistry;
 use AutoMapper\ValueObjectTypes;
 use Symfony\Component\Serializer\Exception\CircularReferenceException as SymfonyCircularReferenceException;
 use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException as SymfonyMissingConstructorArgumentsException;
+use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
@@ -87,6 +89,8 @@ readonly class AutoMapperNormalizer implements NormalizerInterface, Denormalizer
             throw new SymfonyCircularReferenceException($e->getMessage(), $e->getCode(), $e);
         } catch (MissingConstructorArgumentsException $e) {
             throw new SymfonyMissingConstructorArgumentsException($e->getMessage(), $e->getCode(), $e, $e->missingArguments, $e->class);
+        } catch (InvalidValueException $e) {
+            throw new NotNormalizableValueException($e->getMessage(), $e->getCode(), $e);
         }
     }
 

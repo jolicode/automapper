@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AutoMapper\Transformer;
 
-use AutoMapper\Exception\InvalidArgumentException;
+use AutoMapper\Exception\InvalidValueException;
 use AutoMapper\Generator\UniqueVariableScope;
 use AutoMapper\Metadata\PropertyMetadata;
 use PhpParser\Node\Arg;
@@ -68,14 +68,14 @@ final readonly class StringToNumberTransformer implements TransformerInterface, 
         }
 
         if (!\is_string($value) && !\is_int($value)) {
-            throw new InvalidArgumentException(\sprintf('Cannot create a "%s" from a value of type "%s", a numeric string or an integer is expected.', $className, get_debug_type($value)));
+            throw new InvalidValueException(\sprintf('Cannot create a "%s" from a value of type "%s", a numeric string or an integer is expected.', $className, get_debug_type($value)));
         }
 
         try {
             // the constructor validates the string
             return new $className($value); // @phpstan-ignore argument.type
         } catch (\ValueError $e) {
-            throw new InvalidArgumentException(\sprintf('Cannot create a "%s" from "%s": %s', $className, $value, $e->getMessage()), 0, $e);
+            throw new InvalidValueException(\sprintf('Cannot create a "%s" from "%s": %s', $className, $value, $e->getMessage()), 0, $e);
         }
     }
 }

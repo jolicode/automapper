@@ -1,0 +1,9 @@
+AutoMapper\Exception\InvalidValueException {
+  +class: "AutoMapper\Exception\InvalidValueException"
+  +message: """
+    Parsing datetime string "2021-01-01" using format "d/m/Y" resulted in 4 errors: \n
+    at position 2: The separation symbol could not be found\n
+    at position 4: Unexpected data found.\n
+    at position 7: Trailing data
+    """
+}

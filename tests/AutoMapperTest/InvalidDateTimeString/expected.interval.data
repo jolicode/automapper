@@ -1,0 +1,4 @@
+AutoMapper\Exception\InvalidValueException {
+  +class: "AutoMapper\Exception\InvalidValueException"
+  +message: "Cannot create a "DateInterval" from "P1X": Unknown or bad format (P1X)"
+}
